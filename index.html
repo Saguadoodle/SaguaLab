@@ -1,0 +1,1886 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101719">
+<title>三相同步发电机的并联运行 · 电机学实验台</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101719;
+  --panel: #171f22;
+  --panel-deep: #11191c;
+  --line: #314044;
+  --text: #eef2ef;
+  --muted: #a8b6b7;
+  --accent: #efbc78;
+  --mint: #84dec8;
+  --red: #ff9e92;
+  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 80% -30%, #233538 0%, transparent 56%), var(--bg);
+  color: var(--text);
+  font: 15px/1.55 var(--sans);
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .43; }
+button:focus-visible, input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(25px, 3.45vw, 46px); line-height: 1.19; letter-spacing: -.055em; font-weight: 740; }
+h2 { font-size: 19px; letter-spacing: -.025em; }
+h3 { font-size: 15px; }
+small, .fine { font-size: 13px; color: var(--muted); }
+.mono, output, td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+sub { font-size: .68em; line-height: 0; }
+.top { border-bottom: 1px solid var(--line); background: #101719d9; }
+.top-core, main { width: min(1360px, calc(100% - 64px)); margin-inline: auto; }
+.top-core { min-height: 59px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; white-space: nowrap; }
+.mark {
+  display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px;
+  color: var(--accent); border: 1px solid #715d42; background: #251f19; font: 28px/.8 Georgia, serif;
+  padding-bottom: 2px;
+}
+.top-actions, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+main { padding-bottom: 38px; }
+.intro { padding: 25px 0 19px; display: flex; gap: 20px; align-items: end; justify-content: space-between; }
+.eyebrow { margin-bottom: 7px; color: var(--accent); font-size: 13px; font-weight: 650; letter-spacing: .13em; }
+.intro .lead { margin-top: 9px; color: var(--muted); }
+.state { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--muted); font-size: 13px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 100px; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 100%; background: #748587; }
+.state[data-tone="active"] { color: var(--accent); border-color: #766042; }
+.state[data-tone="active"]::before { background: var(--accent); }
+.state[data-tone="ok"] { color: var(--mint); border-color: #427468; }
+.state[data-tone="ok"]::before { background: var(--mint); box-shadow: 0 0 10px #84dec866; }
+.tabs { display: flex; align-items: center; gap: 6px; margin-bottom: 15px; border-bottom: 1px solid var(--line); }
+.tab, .subtab {
+  padding: 11px 17px; background: transparent; color: var(--muted); white-space: nowrap;
+  border: 0; border-bottom: 2px solid transparent; font-weight: 620;
+}
+.tab:hover, .subtab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.subtabs { display: flex; gap: 5px; padding: 9px 14px; overflow-x: auto; }
+.subtab { font-size: 14px; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px; }
+.subtab[aria-selected="true"] { border-color: #5d513d; background: #26231d; color: var(--accent); }
+.btn {
+  color: var(--text); background: #202b2e; border: 1px solid #3a4a4e; border-radius: 6px;
+  min-height: 34px; padding: 6px 11px; font-size: 13px; font-weight: 660; line-height: 1.25;
+}
+.btn:hover:not(:disabled) { background: #2b3a3e; border-color: #5a6c72; }
+.btn.quiet { background: transparent; color: var(--muted); }
+.btn.primary { background: var(--accent); color: #251a10; border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { background: #ffd396; border-color: #ffd396; }
+.btn.red { background: #2d2020; color: var(--red); border-color: #704941; }
+.btn.red:hover:not(:disabled) { background: #45302e; }
+.btn[aria-pressed="true"] { color: var(--mint); background: #19352e; border-color: #4b8576; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
+.panel-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 15px 17px 11px; }
+.panel-head p { margin-top: 3px; }
+.wire-layout, .live-layout, .record-layout { display: grid; gap: 13px; align-items: start; }
+.wire-layout { grid-template-columns: minmax(0, 2.8fr) minmax(260px, 1fr); }
+.live-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.record-layout { grid-template-columns: minmax(0, 1.58fr) minmax(290px, 1fr); }
+.wire-scroll { overflow-x: auto; margin: 0 14px; border-radius: 8px; border: 1px solid #2c4147; background: #121c20; }
+.wire-board {
+  display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  gap: 12px; position: relative; isolation: isolate; min-width: var(--board-width, 675px);
+  padding: 13px; min-height: 270px; align-items: start;
+  background: radial-gradient(#41525680 .8px, transparent .8px) 0 0 / 14px 14px, #121c20;
+}
+.rack { display: grid; gap: 11px; min-width: 0; }
+.module { min-width: 0; border-radius: 7px; border: 1px solid #3c4e54; background: #202c31; box-shadow: 0 3px 10px #090f1280; overflow: clip; }
+.module-title {
+  display: flex; gap: 7px; align-items: baseline; min-height: 31px; padding: 5px 8px;
+  font-size: 12px; color: #d5e0e0; border-bottom: 1px solid #3c4e54; background: #25353a;
+}
+.module-title strong { color: var(--accent); font: 700 11px var(--mono); white-space: nowrap; }
+.module-body { padding: 5px 5px 6px; }
+.jack-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; min-height: 34px; align-items: center; }
+.jack {
+  background: transparent; border: 0; padding: 3px 2px; border-radius: 4px; color: var(--text);
+  min-height: 30px; display: flex; gap: 4px; align-items: center; white-space: nowrap; justify-self: start;
+  font: 600 11px/1.15 var(--mono); position: relative; z-index: 3;
+}
+.jack.right { flex-direction: row-reverse; justify-self: end; }
+.jack:hover, .jack[aria-pressed="true"] { background: #314750; }
+.socket {
+  flex: none; width: 14px; height: 14px; border-radius: 100%; border: 2px solid var(--terminal);
+  box-shadow: 0 0 0 3px #101619, inset 0 1px 3px #010506; background: #0c1112;
+}
+.jack.connected .socket { background: var(--terminal); box-shadow: 0 0 0 3px #101619, inset 0 0 0 2px #253137; }
+.jack[aria-pressed="true"] .socket { box-shadow: 0 0 0 3px #e8f0eb; }
+.wire-layer { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wire-toolbar { padding: 11px 14px 13px; }
+.selection { min-height: 23px; margin-bottom: 7px; }
+.selection strong { color: var(--text); }
+.notice { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.notice[data-tone="ok"], .readout[data-tone="ok"] { color: var(--mint); }
+.notice[data-tone="warn"], .readout[data-tone="warn"] { color: var(--accent); }
+.notice[data-tone="error"], .readout[data-tone="error"] { color: var(--red); }
+.side { padding: 15px; }
+.side > .fine { margin-top: 4px; }
+.progress-track { height: 4px; border-radius: 5px; background: #304045; margin: 11px 0 5px; overflow: hidden; }
+.progress-fill { width: 0; height: 100%; background: var(--accent); transition: width .15s; }
+.group-list { display: grid; margin: 11px -2px; }
+.group-row {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%;
+  background: transparent; color: var(--text); border: 0; border-bottom: 1px solid #2a383c;
+  text-align: left; padding: 8px 2px; font-size: 13px;
+}
+.group-row:hover { color: var(--accent); }
+.group-row output { color: var(--muted); font-size: 12px; }
+.group-row[data-ready="true"] output { color: var(--mint); }
+.side .wide { width: 100%; margin-top: 7px; }
+.side .notice { margin-top: 9px; min-height: 2.7em; }
+details { border-top: 1px solid var(--line); padding: 9px 0 0; margin-top: 12px; }
+summary { cursor: pointer; color: #dce6e6; font-weight: 620; font-size: 13px; }
+summary::marker { color: var(--accent); }
+.wire-notes { margin-top: 8px; }
+.route-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 5px; font-size: 12px; }
+.route-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding-bottom: 4px; color: var(--muted); border-bottom: 1px solid #2b383c; }
+.route-list li.done { color: var(--mint); }
+.route-list .remove { min-height: 26px; padding: 2px 7px; }
+.route-list li.bad { color: var(--red); }
+.rail-details { margin-top: 12px; }
+.rail-details p { padding-top: 6px; }
+.readouts {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; margin-bottom: 12px;
+}
+.readout { padding: 10px 13px; border-right: 1px solid var(--line); color: var(--mint); min-width: 0; }
+.readout:last-child { border-right: 0; }
+.readout .label { color: var(--muted); font-size: 12px; }
+.readout output { font-size: clamp(17px, 2.2vw, 25px); font-weight: 650; letter-spacing: -.055em; }
+.readout .unit { font-size: 11px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.live-guide { padding: 9px 13px; border-left: 2px solid #ba8c54; background: #231f1a; color: #e9d6ba; border-radius: 4px; font-size: 13px; margin-bottom: 12px; }
+.sync-panel, .control-panel, .log-panel, .data-panel, .chart-panel { padding: 14px; }
+.sync-head, .control-head, .data-head, .log-head, .chart-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.code { color: var(--accent); font: 12px var(--mono); margin-right: 6px; }
+.lamp-bank { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 11px 0 9px; }
+.lamp-cell {
+  background: #101719; border: 1px solid #394346; border-radius: 8px; padding: 9px 4px 7px; text-align: center;
+  --intensity: 0;
+}
+.lamp-cell .phase-label { font-size: 13px; font-weight: 650; }
+.lamp-cell .pair { display: block; color: var(--muted); font-size: 11px; }
+.lamp-pair { display: flex; align-items: center; gap: 4px; justify-content: center; margin: 9px 0 7px; }
+.bulb {
+  position: relative; width: clamp(23px, 4.25vw, 48px); aspect-ratio: 1; border: 4px solid #333331;
+  border-radius: 50%; background: radial-gradient(circle, #34322b, #1a1b1a 72%); box-shadow: 0 0 0 1px #495052, inset 0 0 8px #070909;
+}
+.bulb::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: var(--intensity);
+  background: radial-gradient(circle at 42% 41%, #fff9da 0%, #ffda8b 25%, #e5a545 61%, #c77727 79%);
+  box-shadow: 0 0 16px 4px rgb(255 178 60 / 68%), inset 0 0 5px #faab48;
+}
+.lamp-cell output { color: var(--muted); font-size: 11px; }
+.s1-row, .d53-head { display: flex; justify-content: space-between; gap: 9px; flex-wrap: wrap; align-items: center; }
+.s1-row .btn { min-height: 37px; }
+.sync-feedback { margin-top: 8px; min-height: 2.9em; }
+.d53 { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.d53-dials { display: grid; grid-template-columns: 1fr 1.16fr 1fr; gap: 6px; margin-top: 7px; }
+.dial { min-width: 0; display: grid; justify-items: center; align-content: center; padding: 3px; background: #121a1c; border: 1px solid #314044; border-radius: 7px; }
+.dial canvas { display: block; width: min(100%, 137px); height: 83px; }
+.dial.phase canvas { height: 94px; }
+.dial output { color: var(--mint); font-size: 12px; min-height: 19px; white-space: nowrap; }
+.d53-help { margin-top: 6px; }
+.supply { margin: 10px 0 11px; display: flex; gap: 6px; flex-wrap: wrap; }
+.supply .btn { min-height: 33px; }
+.adjustments { display: grid; gap: 6px; }
+.adjuster { display: grid; gap: 4px; border-top: 1px solid #2b3a3d; padding-top: 6px; min-width: 0; }
+.adjuster-head, .adjuster-endpoints { display: flex; gap: 6px; justify-content: space-between; align-items: center; }
+.adjuster-head label { font-size: 13px; font-weight: 620; }
+.adjuster-head small { font-size: 11px; }
+.adjuster-endpoints small { font: 11px var(--mono); color: #a0aaab; white-space: nowrap; }
+.adjuster-line { display: grid; grid-template-columns: minmax(38px, 1fr) 29px minmax(55px, 66px) 29px auto; gap: 5px; align-items: center; }
+.adjuster-line input[type="range"] { min-width: 0; margin: 0 5px 0 0; accent-color: var(--accent); cursor: ew-resize; }
+.adjuster-line .btn { width: 29px; min-height: 26px; padding: 2px; font-family: var(--mono); }
+.adjuster-line input[type="number"] {
+  color: var(--mint); background: #11191c; border: 1px solid #415256; border-radius: 5px; text-align: right;
+  padding: 3px 4px; width: 100%; min-width: 0; font: 13px var(--mono);
+  appearance: textfield; -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.adjuster-line .unit { color: var(--muted); font-size: 11px; min-width: 10px; }
+.adjuster-line input:disabled { opacity: .45; cursor: default; }
+.log-panel { margin-top: 12px; }
+.log-head h2 { font-size: 15px; }
+.events { margin: 7px 0 0; padding: 0; display: grid; gap: 4px; list-style: none; }
+.events li { font-size: 13px; color: var(--muted); display: flex; align-items: baseline; gap: 9px; }
+.events time { color: #9fb2b7; font: 11px var(--mono); white-space: nowrap; }
+.events li[data-tone="error"] { color: var(--red); }
+.events li[data-tone="ok"] { color: var(--mint); }
+.data-subtabs { margin: 0 0 7px; padding: 0; }
+.data-head { margin-bottom: 8px; }
+.data-head > .fine { text-align: right; }
+.sheet-info { margin: 8px 0; min-height: 23px; }
+.table-scroll { overflow-x: auto; border-radius: 6px; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
+th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid #2d3a3d; }
+th { background: #233033; color: #d3e0e0; font-weight: 650; }
+tbody tr:nth-child(even) { background: #141e21; }
+tbody tr:last-child td { border-bottom: 0; }
+th:first-child, td:first-child { text-align: center; }
+td { color: var(--mint); }
+tr.empty td { color: #7e9297; }
+.data-actions { margin: 10px 0 6px; }
+.data-help, .data-message { margin-top: 7px; }
+.quick-controls { display: grid; gap: 6px; margin-bottom: 9px; }
+.quick-controls .quick-tune { display: grid; grid-template-columns: minmax(0, 1fr) 29px 61px 29px auto; gap: 5px; }
+.quick-tune label { font-size: 13px; }
+.chart-panel canvas { display: block; width: 100%; height: 280px; margin: 9px 0 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--muted); font-size: 12px; }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; background: var(--key); }
+.site-foot { margin-top: 15px; padding: 9px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+dialog {
+  width: min(630px, calc(100% - 24px)); max-height: calc(100dvh - 30px); overflow: auto;
+  color: var(--text); background: #1a2528; border: 1px solid #435459; border-radius: 11px; padding: 17px 19px;
+}
+dialog::backdrop { background: #0b1012b8; }
+dialog .panel-head { padding: 0 0 7px; }
+dialog ol { padding-left: 1.5em; margin-top: 6px; }
+dialog li { margin: 0 0 8px; color: #d7e1e0; }
+dialog p { margin-top: 7px; }
+dialog .actions { margin-top: 13px; justify-content: flex-end; }
+.sr-only { position: absolute; overflow: hidden; clip-path: inset(50%); white-space: nowrap; width: 1px; height: 1px; }
+@media (max-width: 1190px) {
+  .wire-layout { grid-template-columns: minmax(0, 1fr) 240px; }
+}
+@media (max-width: 980px) {
+  .top-core, main { width: calc(100% - 32px); }
+  .wire-layout, .record-layout { grid-template-columns: minmax(0, 1fr); }
+  .wire-layout .side { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .side h2, .side .fine, .side .progress-track, .side .progress-label, .side .group-list, .side .notice { grid-column: span 2; }
+  .site-foot { margin-top: 12px; }
+}
+@media (max-width: 740px) {
+  .live-layout { grid-template-columns: minmax(0, 1fr); }
+  .control-panel { grid-row: 1; }
+  .readouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .readout { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .intro { align-items: flex-start; flex-direction: column; gap: 8px; padding-top: 17px; }
+  .intro .lead { font-size: 13px; }
+  .eyebrow { margin-bottom: 5px; }
+}
+@media (max-width: 450px) {
+  .top-core, main { width: calc(100% - 20px); }
+  .top-core { min-height: 50px; gap: 5px; }
+  .brand { font-size: 13px; gap: 5px; }
+  .mark { width: 25px; height: 25px; font-size: 22px; }
+  .top .btn { font-size: 12px; min-height: 30px; padding: 3px 6px; }
+  .top-actions { gap: 4px; }
+  .tab { font-size: 14px; padding: 9px 12px; }
+  .subtabs { padding: 6px 8px; }
+  .subtab { padding: 7px 8px; font-size: 13px; }
+  .wire-scroll { margin-inline: 8px; }
+  .wire-toolbar { padding-inline: 9px; }
+  .readout output { font-size: 16px; }
+  .readout .unit { margin-left: 2px; font-size: 10px; }
+  .state { padding: 3px 9px; }
+  .sync-panel, .control-panel, .data-panel, .chart-panel { padding: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-core">
+    <div class="brand"><span class="mark" aria-hidden="true">∿</span><span>电机学虚拟实验台</span></div>
+    <div class="top-actions">
+      <button class="btn quiet" id="help-open" type="button">实验步骤</button>
+      <button class="btn quiet" id="reset-open" type="button">重新开始</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <p class="eyebrow">电机学 · 实验六</p>
+      <h1>三相同步发电机的并联运行</h1>
+      <p class="lead">按图 6-1 接线，用旋转灯光法并网，再调节有功与无功功率。</p>
+    </div>
+    <span class="state" id="bench-state">未上电 · S₁ 断开</span>
+  </div>
+  <nav class="tabs" aria-label="实验工作区" role="tablist">
+    <button class="tab" type="button" role="tab" id="tab-wire" data-view="wire" aria-controls="view-wire" aria-selected="true">接线台</button>
+    <button class="tab" type="button" role="tab" id="tab-live" data-view="live" aria-controls="view-live" aria-selected="false" tabindex="-1">并网操作</button>
+    <button class="tab" type="button" role="tab" id="tab-record" data-view="record" aria-controls="view-record" aria-selected="false" tabindex="-1">数据记录</button>
+  </nav>
+
+  <section id="view-wire" role="tabpanel" aria-labelledby="tab-wire">
+    <div class="wire-layout">
+      <section class="panel" aria-labelledby="wire-title">
+        <div class="panel-head">
+          <div><h2 id="wire-title">图 6-1 接线面板</h2><p class="fine">依次点两个接线柱接线，再点同一对可拔除。</p></div>
+        </div>
+        <div class="subtabs" id="wiring-tabs" role="tablist" aria-label="回路"></div>
+        <div id="wiring-content" role="tabpanel" aria-labelledby="circuit-main">
+          <div class="wire-scroll" id="wire-scroll" tabindex="0" aria-label="端子区，可横向滚动">
+            <div class="wire-board" id="wire-board">
+              <canvas class="wire-layer" id="wire-layer" aria-hidden="true"></canvas>
+            </div>
+          </div>
+          <div class="wire-toolbar">
+            <div class="selection fine" id="selection" aria-live="polite">请选择起始端子。</div>
+            <div class="actions">
+              <button class="btn quiet" id="wire-undo" type="button">撤销上一步</button>
+              <button class="btn quiet" id="wire-clear" type="button">清空本组</button>
+            </div>
+            <details>
+              <summary>本组已接导线</summary>
+              <ul class="route-list" id="wire-list"></ul>
+            </details>
+          </div>
+        </div>
+      </section>
+      <aside class="panel side" aria-labelledby="wire-check-title">
+        <h2 id="wire-check-title">接线检查</h2>
+        <p class="fine">四组回路接好后可上电。相序请在操作台用灯光判断。</p>
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="wire-progress"></div></div>
+        <p class="fine progress-label" id="wire-count">0 / 46 处连接已接通</p>
+        <div class="group-list" id="group-list"></div>
+        <button class="btn wide" id="wire-check" type="button">检查接线</button>
+        <button class="btn primary wide" type="button" data-go="live">前往操作台</button>
+        <p class="notice" id="wire-feedback" aria-live="polite"></p>
+        <button class="btn wide quiet" id="wire-demo" type="button">接入示范线</button>
+        <button class="btn wide quiet" id="wire-fault" type="button">相序排故练习</button>
+        <details id="wire-guide">
+          <summary>查看本组接线表</summary>
+          <p class="wire-notes fine" id="wire-notes"></p>
+          <ul class="route-list" id="wire-routes"></ul>
+        </details>
+        <details class="rail-details">
+          <summary>挂件排列</summary>
+          <p class="fine mono">D44 · D52 · D53 · D33 · D32 · D34-3 · D31 · D41</p>
+        </details>
+      </aside>
+    </div>
+  </section>
+
+  <section id="view-live" role="tabpanel" aria-labelledby="tab-live" hidden>
+    <div class="panel readouts" aria-label="实时测量">
+      <div class="readout"><div class="label">电网 V₁</div><output id="grid-v">0.0</output><span class="unit">V</span></div>
+      <div class="readout"><div class="label">机端 V₂</div><output id="machine-v">0.0</output><span class="unit">V</span></div>
+      <div class="readout"><div class="label">转速 n</div><output id="speed">0.0</output><span class="unit">r/min</span></div>
+      <div class="readout"><div class="label">励磁 I<sub>f</sub></div><output id="field-i">0.000</output><span class="unit">A</span></div>
+      <div class="readout" id="stator-readout"><div class="label">定子 I</div><output id="stator-i">0.000</output><span class="unit">A</span></div>
+      <div class="readout"><div class="label">有功 P₂</div><output id="power-p">0.0</output><span class="unit">W</span></div>
+      <div class="readout"><div class="label">无功 Q</div><output id="power-q">0.0</output><span class="unit">var</span></div>
+    </div>
+    <p class="live-guide" id="live-guide"></p>
+    <div class="live-layout">
+      <section class="panel sync-panel" aria-labelledby="sync-title">
+        <div class="sync-head">
+          <h2 id="sync-title"><span class="code">D52</span>旋转灯与并网开关</h2>
+        </div>
+        <div class="lamp-bank" aria-label="三组旋转灯">
+          <div class="lamp-cell" data-lamp="0"><span class="phase-label">A 相灯</span><span class="pair mono">A₀ — A</span><div class="lamp-pair" aria-hidden="true"><span class="bulb"></span><span class="bulb"></span></div><output id="lamp-0">0 V</output></div>
+          <div class="lamp-cell" data-lamp="1"><span class="phase-label">B 相灯</span><span class="pair mono">B₀ — C</span><div class="lamp-pair" aria-hidden="true"><span class="bulb"></span><span class="bulb"></span></div><output id="lamp-1">0 V</output></div>
+          <div class="lamp-cell" data-lamp="2"><span class="phase-label">C 相灯</span><span class="pair mono">C₀ — B</span><div class="lamp-pair" aria-hidden="true"><span class="bulb"></span><span class="bulb"></span></div><output id="lamp-2">0 V</output></div>
+        </div>
+        <div class="s1-row">
+          <div class="actions">
+            <button class="btn primary" type="button" id="s1-close" data-action="close">合上 S₁</button>
+            <button class="btn red" type="button" id="s1-open" data-action="open">断开 S₁</button>
+          </div>
+          <span class="state" id="s1-state">S₁ 断开</span>
+        </div>
+        <p class="notice sync-feedback" id="sync-feedback" aria-live="polite">请先接通电网并起动发电机。</p>
+        <div class="d53">
+          <div class="d53-head">
+            <h3><span class="code">D53</span>整步表</h3>
+            <button class="btn" type="button" id="d53-switch" data-action="d53" aria-pressed="false" aria-label="D53 琴键开关">琴键断开</button>
+          </div>
+          <div class="d53-dials">
+            <div class="dial"><canvas id="dial-v" aria-hidden="true"></canvas><output id="diff-v" aria-label="电压差">—</output></div>
+            <div class="dial phase"><canvas id="dial-s" aria-hidden="true"></canvas><output id="diff-s" aria-label="A 相相位差">—</output></div>
+            <div class="dial"><canvas id="dial-f" aria-hidden="true"></canvas><output id="diff-f" aria-label="频率差">—</output></div>
+          </div>
+          <p class="fine d53-help" id="freq-note">接通琴键后可看电压差、频率差与相位。</p>
+        </div>
+      </section>
+
+      <section class="panel control-panel" aria-labelledby="control-title">
+        <div class="control-head"><h2 id="control-title">电源与电阻调节</h2></div>
+        <div class="supply">
+          <button class="btn" type="button" data-action="master" id="master-switch" aria-pressed="false">总电源</button>
+          <button class="btn" type="button" data-action="acOn" id="ac-start">交流开</button>
+          <button class="btn red" type="button" data-action="acOff" id="ac-stop">交流停</button>
+        </div>
+        <div class="adjustments" id="controls"></div>
+        <div class="supply">
+          <button class="btn" type="button" data-action="mgField" id="mg-field" aria-pressed="false">MG 励磁</button>
+          <button class="btn" type="button" data-action="armature" id="mg-arm" aria-pressed="false">MG 电枢</button>
+          <button class="btn" type="button" data-action="gsField" id="gs-field" aria-pressed="false">GS 24 V 励磁</button>
+        </div>
+        <p class="notice" id="control-feedback" aria-live="polite">按实验步骤操作开关。</p>
+      </section>
+    </div>
+    <section class="panel log-panel" aria-labelledby="log-title">
+      <details style="margin-top:0;border-top:0;padding-top:0;margin-bottom:10px">
+        <summary>D32 分相电流与 D34-3 两瓦特表</summary>
+        <p class="fine mono data-help" id="other-meters">—</p>
+      </details>
+      <div class="log-head"><h2 id="log-title">操作记录</h2><button class="btn quiet" type="button" data-go="record">前往数据记录</button></div>
+      <ul class="events" id="events"></ul>
+    </section>
+  </section>
+
+  <section id="view-record" role="tabpanel" aria-labelledby="tab-record" hidden>
+    <div class="subtabs data-subtabs" role="tablist" aria-label="实验数据表">
+      <button class="subtab" id="table-tab-p" role="tab" type="button" aria-controls="table-view" aria-selected="true" data-sheet="p">表 6-1 · 有功调节</button>
+      <button class="subtab" id="table-tab-q" role="tab" type="button" aria-controls="table-view" aria-selected="false" tabindex="-1" data-sheet="q">表 6-2 · V 形曲线</button>
+    </div>
+    <div class="record-layout" id="table-view" role="tabpanel" aria-labelledby="table-tab-p">
+      <section class="panel data-panel" aria-labelledby="data-title">
+        <div class="data-head"><h2 id="data-title">有功功率调节</h2><p class="fine" id="data-count"></p></div>
+        <p class="fine" id="data-instruction"></p>
+        <p class="sheet-info mono fine" id="sheet-info"></p>
+        <div class="table-scroll" tabindex="0" aria-label="实验记录表，可横向滚动">
+          <table aria-label="实验表记录"><thead id="sheet-head"></thead><tbody id="sheet-body"></tbody></table>
+        </div>
+        <div class="actions data-actions">
+          <button class="btn primary" type="button" id="capture">记录当前读数</button>
+          <button class="btn" type="button" id="field-zero">标定 I<sub>f0</sub></button>
+          <button class="btn quiet" type="button" id="remove-row">撤销末条</button>
+          <button class="btn quiet" type="button" id="export">下载 CSV</button>
+          <button class="btn quiet" type="button" data-go="live">返回操作台</button>
+        </div>
+        <p class="notice data-message" id="data-feedback" aria-live="polite"></p>
+        <p class="fine data-help" id="data-help"></p>
+      </section>
+      <aside class="panel chart-panel" aria-labelledby="chart-title">
+        <div class="chart-head"><h2 id="chart-title">当前读数</h2></div>
+        <p class="sheet-info mono fine" id="live-data"></p>
+        <div class="quick-controls" id="quick-controls" hidden>
+          <div class="adjuster-line quick-tune" data-id="rf1">
+            <label for="quick-rf1">Rf1 · 有功调节</label>
+            <button class="btn quiet" type="button" data-step="-1" aria-label="Rf1 减小">−</button>
+            <input type="number" inputmode="decimal" id="quick-rf1" min="0" max="1800" step="1">
+            <button class="btn quiet" type="button" data-step="1" aria-label="Rf1 增大">+</button><span class="unit">Ω</span>
+          </div>
+          <div class="adjuster-line quick-tune" data-id="rf2">
+            <label for="quick-rf2">Rf2 · 励磁调节</label>
+            <button class="btn quiet" type="button" data-step="-1" aria-label="Rf2 减小">−</button>
+            <input type="number" inputmode="decimal" id="quick-rf2" min="0" max="225" step="0.5">
+            <button class="btn quiet" type="button" data-step="1" aria-label="Rf2 增大">+</button><span class="unit">Ω</span>
+          </div>
+        </div>
+        <div id="chart-box" hidden>
+          <canvas id="v-chart" role="img" aria-label="以励磁电流为横轴、定子电流为纵轴的 V 形曲线"></canvas>
+          <div class="legend"><span style="--key:#79b9ef">欠励</span><span style="--key:#8cdbc8">近单位功率因数</span><span style="--key:#efbc78">过励</span><span style="--key:#d8dfe0">当前点</span></div>
+          <p class="fine data-help" id="chart-note">采点后按 I<sub>f</sub> 从小到大连线。</p>
+        </div>
+        <p class="fine" id="active-note">合闸后转速锁定在 1500 r/min。固定 I<sub>f</sub>，增大 R<sub>f1</sub>，观察 P₂ 和定子电流。</p>
+      </aside>
+    </div>
+  </section>
+
+  <footer class="site-foot">依据实验指导书实验六、图 6-1 及表 6-1／6-2。仿真额定功率 200 W、额定电流 0.65 A，用于练习。</footer>
+</main>
+
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <div class="panel-head"><h2 id="help-title">实验六操作步骤</h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
+  <ol>
+    <li><strong>接线。</strong>按图 6-1 接好主回路、同步监视回路、MG 回路和 GS 24 V 励磁回路。GS 定子 X、Y、Z 短接成星点。R<sub>f2</sub> 为 (90 + 90) Ω 串联 (90 ∥ 90) Ω。</li>
+    <li><strong>上电与起动。</strong>三相调压器归零，S₁、D53 和各励磁／电枢开关断开。投入总电源、按「交流开」，升 V₁ 至 220 V。R<sub>st</sub> 置 180 Ω，R<sub>f1</sub> 置 0 Ω。先接通 MG 励磁，再接通 MG 电枢；起动后逐步减小 R<sub>st</sub>，细调 R<sub>f1</sub> 使转速接近 1500 r/min。接通 GS 24 V 励磁，调 R<sub>f2</sub> 使 V₂ 接近 V₁。</li>
+    <li><strong>观察灯光。</strong>三组灯轮流明灭表示相序相同；三组灯同明同暗表示相序相反。相序反时，停机断电后互换电源或发电机任意两根相线，从头起动。若灯光静止，可略微改变转速再观察。</li>
+    <li><strong>找合闸时机。</strong>使两侧线电压接近，转速略低于 1500 r/min，灯光缓慢旋转。接通 D53，V、Hz 两表指针接近中位，S 指针缓慢逆时针旋转。等 A 相灯熄灭、另外两组亮度相等时合 S₁。</li>
+    <li><strong>调有功。</strong>并网后调 R<sub>f1</sub> 和 R<sub>f2</sub> 使定子 I 接近零，在表 6-1 标定 I<sub>f0</sub>。保持 I<sub>f</sub>，逐步提高 R<sub>f1</sub>，从接近零到额定电流记录 6–7 组。</li>
+    <li><strong>调无功。</strong>调 R<sub>f1</sub> 使 P₂ 接近 0.5P<sub>N</sub>。减小 R<sub>f2</sub> 进入过励，取 I 接近额定的点，再缓慢增大 R<sub>f2</sub>，经过 I 最小点，直至欠励侧的 I 再接近额定。记录 9–10 组。</li>
+    <li><strong>停机。</strong>断开 D53 和 S₁，将 R<sub>st</sub> 回到最大，再断 MG 电枢、励磁和 GS 励磁，三相调压器归零并停掉交流与总电源。</li>
+  </ol>
+  <p class="fine">仿真采用平衡三相、恒压恒频电网与简化稳态机组。合闸判据取 |ΔU| ≤ 5 V、|Δf| ≤ 0.15 Hz、A 相相位差 ≤ 12°，频差和相位需同时满足。这些阈值及额定电流、功率为练习设定。</p>
+</dialog>
+<dialog id="reset-dialog" aria-labelledby="reset-title">
+  <h2 id="reset-title">重新开始实验</h2>
+  <p>当前接线、调节状态和已记录的数据将清空。</p>
+  <form method="dialog" class="actions">
+    <button class="btn quiet" value="cancel" autofocus>取消</button>
+    <button class="btn primary" value="reset">清空并重新开始</button>
+  </form>
+</dialog>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const rated = { voltage: 220, frequency: 50, speed: 1500, power: 200, current: 0.65 };
+const syncLimits = { voltage: 5, frequency: 0.15, angle: 12 };
+const reactance = 55;
+const rotorResistance = 95;
+const maxStart = 180;
+const root3 = Math.sqrt(3);
+const rad = Math.PI / 180;
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const wrap = angle => (angle + 540) % 360 - 180;
+const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+const phaseOffsets = [0, -120, 120];
+const crossPhases = [0, 2, 1];
+const wireColors = {
+  a: '#efbc78', b: '#76ceb9', c: '#a2afff', neutral: '#afbfca',
+  dc: '#ed9b93', return: '#81b8df', field: '#beaff5'
+};
+
+const terminalNames = new Map();
+function moduleSpec(code, title, rows) {
+  for (const row of rows) {
+    for (const terminal of row) {
+      if (terminal) terminalNames.set(terminal[0], code + ' ' + title + ' ' + terminal[1]);
+    }
+  }
+  return { code, title, rows };
+}
+
+const sourceModule = moduleSpec('DD01', '三相电源', [
+  [null, ['u', 'U', 'a']], [null, ['v', 'V', 'b']], [null, ['w', 'W', 'c']]
+]);
+const switchModule = moduleSpec('D52', '并网开关 S₁', [
+  [['s0a', 'A₀', 'a'], ['sa', 'A', 'a']],
+  [['s0b', 'B₀', 'b'], ['sb', 'B', 'b']],
+  [['s0c', 'C₀', 'c'], ['sc', 'C', 'c']]
+]);
+const v1Module = moduleSpec('D33', '电网电压 V₁', [
+  [null, ['v1a', '1', 'a']], [null, ['v1b', '2', 'b']]
+]);
+const v2Module = moduleSpec('D33', '机端电压 V₂', [
+  [null, ['v2a', '1', 'a']], [null, ['v2b', '2', 'b']]
+]);
+const currentModule = moduleSpec('D32', '三相电流表', [
+  [['ai', 'A 进', 'a'], ['ao', 'A 出', 'a']],
+  [['bi', 'B 进', 'b'], ['bo', 'B 出', 'b']],
+  [['ci', 'C 进', 'c'], ['co', 'C 出', 'c']]
+]);
+const wattModule = moduleSpec('D34-3', '两瓦特表', [
+  [['wai', 'Ⅰ I', 'a'], ['wao', 'Ⅰ I★', 'a']],
+  [['wci', 'Ⅱ I', 'c'], ['wco', 'Ⅱ I★', 'c']],
+  [['wav', 'Ⅰ U★', 'a'], ['wcv', 'Ⅱ U★', 'c']],
+  [['wcom', 'U 公共', 'b'], null]
+]);
+const armModule = moduleSpec('DJ18', 'GS 定子绕组', [
+  [['ga', 'A', 'a'], ['gx', 'X', 'neutral']],
+  [['gb', 'B', 'b'], ['gy', 'Y', 'neutral']],
+  [['gc', 'C', 'c'], ['gz', 'Z', 'neutral']]
+]);
+const lampModule = moduleSpec('D52', '旋转灯组', [
+  [['l0a', 'A₀', 'a'], ['la', 'A', 'a']],
+  [['l0b', 'B₀', 'b'], ['lb', 'B', 'b']],
+  [['l0c', 'C₀', 'c'], ['lc', 'C', 'c']]
+]);
+const synchroModule = moduleSpec('D53', '整步表', [
+  [['d0a', 'A₀', 'a'], ['da', 'A', 'a']],
+  [['d0b', 'B₀', 'b'], ['db', 'B', 'b']],
+  [['d0c', 'C₀', 'c'], ['dc', 'C', 'c']]
+]);
+
+const gridTerminals = ['u', 'v', 'w'];
+const genTerminals = ['ga', 'gb', 'gc'];
+function mainPairs(gridOrder, genOrder) {
+  return [
+    [gridTerminals[gridOrder[0]], 's0a'], [gridTerminals[gridOrder[1]], 's0b'], [gridTerminals[gridOrder[2]], 's0c'],
+    ['u', 'v1a'], ['v', 'v1b'],
+    ['sa', 'ai'], ['sb', 'bi'], ['sc', 'ci'],
+    ['ao', 'wai'], ['wao', genTerminals[genOrder[0]]],
+    ['bo', genTerminals[genOrder[1]]], ['co', 'wci'], ['wco', genTerminals[genOrder[2]]],
+    ['wao', 'wav'], ['wco', 'wcv'], ['bo', 'wcom'], ['wao', 'v2a'], ['bo', 'v2b'],
+    ['gx', 'gy'], ['gy', 'gz']
+  ];
+}
+
+const circuits = {
+  main: {
+    label: '三相主回路',
+    note: 'V₁ 接 U、V。V₂ 接机侧 A、B 链路。三只电流表串联，两瓦特表电流端串入 A、C 链路，电压端以 B 链路为公共端。X、Y、Z 接成星点。接线表列出标准相序。',
+    racks: [[sourceModule, v1Module], [switchModule, v2Module], [currentModule, wattModule], [armModule]],
+    pairs: mainPairs(permutations[0], permutations[0])
+  },
+  tracking: {
+    label: '同步监视回路',
+    note: '从 S₁ 网侧和机侧的同名端子分别接到 D52 灯组及 D53。D52 灯组内部为 A₀–A、B₀–C、C₀–B。',
+    racks: [[switchModule], [lampModule], [synchroModule]],
+    pairs: [
+      ['s0a', 'l0a'], ['s0b', 'l0b'], ['s0c', 'l0c'], ['sa', 'la'], ['sb', 'lb'], ['sc', 'lc'],
+      ['s0a', 'd0a'], ['s0b', 'd0b'], ['s0c', 'd0c'], ['sa', 'da'], ['sb', 'db'], ['sc', 'dc']
+    ]
+  },
+  drive: {
+    label: '原动机 MG',
+    note: 'Rₛₜ 串入 220 V 电枢回路，Rf1 串入 220 V 励磁回路。MG、GS 与测速发电机 TG 已同轴安装。',
+    racks: [
+      [
+        moduleSpec('DD01', '220 V 电枢电源', [[null, ['ma+', '+', 'dc']], [null, ['ma-', '−', 'return']]]),
+        moduleSpec('DD01', '220 V 励磁电源', [[null, ['mf+', '+', 'field']], [null, ['mf-', '−', 'return']]])
+      ],
+      [
+        moduleSpec('D44', 'Rₛₜ · 180 Ω', [[['rst1', '1', 'dc'], ['rst2', '2', 'dc']]]),
+        moduleSpec('D44', 'Rf1 · 1800 Ω', [[['rf11', '1', 'field'], ['rf12', '2', 'field']]])
+      ],
+      [
+        moduleSpec('DJ23', 'MG 电枢', [[['mgap', 'A+', 'dc'], ['mgan', 'A−', 'return']]]),
+        moduleSpec('DJ23', 'MG 励磁', [[['mgfp', 'F+', 'field'], ['mgfn', 'F−', 'return']]])
+      ]
+    ],
+    pairs: [
+      ['ma+', 'rst1'], ['rst2', 'mgap'], ['mgan', 'ma-'],
+      ['mf+', 'rf11'], ['rf12', 'mgfp'], ['mgfn', 'mf-']
+    ]
+  },
+  excitation: {
+    label: '发电机励磁',
+    note: 'D41 的四段各为 90 Ω。前两段串联，后两段并联，两部分再串联。调节面板用 Rf2 表示这一组合的总等效阻值。',
+    racks: [
+      [moduleSpec('D52', '24 V 励磁电源', [[null, ['gs24+', '+', 'dc']], [null, ['gs24-', '−', 'return']]])],
+      [
+        moduleSpec('D41', 'Rf2 · 串联两段', [
+          [['r21a', '1 首', 'field'], ['r21b', '1 尾', 'field']],
+          [['r22a', '2 首', 'field'], ['r22b', '2 尾', 'field']]
+        ]),
+        moduleSpec('D41', 'Rf2 · 并联两段', [
+          [['r23a', '3 首', 'field'], ['r23b', '3 尾', 'field']],
+          [['r24a', '4 首', 'field'], ['r24b', '4 尾', 'field']]
+        ])
+      ],
+      [moduleSpec('D31', '直流电流表 A₁', [[['ifa+', '+', 'dc'], ['ifa-', '−', 'dc']]])],
+      [moduleSpec('DJ18', 'GS 励磁绕组', [[['gsfp', 'F+', 'field'], ['gsfn', 'F−', 'return']]])]
+    ],
+    pairs: [
+      ['gs24+', 'r21a'], ['r21b', 'r22a'], ['r22b', 'r23a'],
+      ['r23a', 'r24a'], ['r23b', 'r24b'], ['r23b', 'ifa+'], ['ifa-', 'gsfp'], ['gsfn', 'gs24-']
+    ]
+  }
+};
+
+const circuitKeys = Object.keys(circuits);
+const totalPairs = circuitKeys.reduce((total, key) => total + circuits[key].pairs.length, 0);
+const controls = [
+  { id: 'gridSet', label: '三相调压器', plain: '三相调压器', module: 'DD01', max: 250, step: 1, unit: 'V' },
+  { id: 'rst', label: '起动电阻 R<sub>st</sub>', plain: '起动电阻 Rst', module: 'D44', max: maxStart, step: 1, unit: 'Ω' },
+  { id: 'rf1', label: '原动机励磁电阻 R<sub>f1</sub>', plain: '原动机励磁电阻 Rf1', module: 'D44', max: 1800, step: 1, unit: 'Ω' },
+  { id: 'rf2', label: '发电机励磁电阻 R<sub>f2</sub>', plain: '发电机励磁电阻 Rf2', module: 'D41', max: 225, step: 0.5, unit: 'Ω' }
+];
+
+function newBench() {
+  return {
+    wires: Object.fromEntries(circuitKeys.map(key => [key, []])),
+    wireHistory: [], master: false, ac: false, mgField: false, armature: false, gsField: false, d53: false,
+    breaker: false, hasSynced: false, gridSet: 0, rst: maxStart, rf1: 0, rf2: 225,
+    speed: 0, angle: -112, mechanical: 0, overloadTime: 0, trip: '', rejectedUntil: 0,
+    messages: [{ message: '实验台断电。请先按图 6-1 接线。', tone: '', seconds: 0 }],
+    rows: { p: [], q: [] }, fieldZero: null, started: performance.now()
+  };
+}
+let bench = newBench();
+let view = 'wire';
+let circuit = 'main';
+let sheet = 'p';
+let selectedTerminal = null;
+let checked = false;
+let lampDisplay = [0, 0, 0];
+let wiring;
+
+function nodeMap(pairs) {
+  const nodes = new Map();
+  function node(port) {
+    if (!nodes.has(port)) nodes.set(port, port);
+    const parent = nodes.get(port);
+    if (parent === port) return port;
+    const root = node(parent);
+    nodes.set(port, root);
+    return root;
+  }
+  for (const [a, b] of pairs) nodes.set(node(a), node(b));
+  return node;
+}
+
+const mainVariants = permutations.flatMap(grid =>
+  permutations.map(gen => {
+    const pairs = mainPairs(grid, gen);
+    return { grid, gen, pairs, expected: nodeMap(pairs) };
+  })
+);
+const connectVariants = Object.fromEntries(circuitKeys.slice(1).map(key => {
+  const pairs = circuits[key].pairs;
+  return [key, [{ pairs, expected: nodeMap(pairs) }]];
+}));
+connectVariants.main = mainVariants;
+
+function checkGroup(key) {
+  const wires = bench.wires[key];
+  const actual = nodeMap(wires);
+  let best;
+  for (const variant of connectVariants[key]) {
+    const bad = wires.map(([a, b], index) => variant.expected(a) === variant.expected(b) ? -1 : index)
+      .filter(index => index !== -1);
+    const matched = variant.pairs.filter(([a, b]) => actual(a) === actual(b)).length;
+    const score = matched - 2 * bad.length;
+    if (!best || score > best.score) {
+      best = { matched, bad, score, grid: variant.grid, gen: variant.gen };
+    }
+  }
+  return { ...best, actual, valid: best.matched === circuits[key].pairs.length && best.bad.length === 0 };
+}
+
+function evaluateWiring() {
+  const groups = Object.fromEntries(circuitKeys.map(key => [key, checkGroup(key)]));
+  return {
+    groups,
+    ready: circuitKeys.every(key => groups[key].valid),
+    matched: circuitKeys.reduce((count, key) => count + groups[key].matched, 0)
+  };
+}
+
+function setNotice(id, message, tone = '') {
+  const el = byId(id);
+  if (el.textContent !== message) el.textContent = message;
+  if (el.dataset.tone !== tone) el.dataset.tone = tone;
+}
+
+function setText(id, value) {
+  const el = byId(id);
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setPressed(id, value) {
+  const el = byId(id);
+  if (el.getAttribute('aria-pressed') !== String(value)) el.setAttribute('aria-pressed', value);
+}
+
+function logEvent(message, tone = '') {
+  const seconds = Math.floor((performance.now() - bench.started) / 1000);
+  bench.messages.unshift({ message, tone, seconds });
+  bench.messages.length = Math.min(bench.messages.length, 6);
+  renderLog();
+}
+
+function renderLog() {
+  const list = byId('events');
+  list.replaceChildren(...bench.messages.map(({ message, tone, seconds }) => {
+    const row = document.createElement('li');
+    row.dataset.tone = tone;
+    const time = document.createElement('time');
+    time.textContent = String(Math.floor(seconds / 60)).padStart(2, '0') +
+      ':' + String(seconds % 60).padStart(2, '0');
+    row.append(time, message);
+    return row;
+  }));
+}
+
+function wiredOff() {
+  return !bench.master && !bench.ac && !bench.breaker && bench.speed < 5;
+}
+
+function requireOffline() {
+  if (wiredOff()) return true;
+  setNotice('wire-feedback', '请停掉总电源并等机组停稳后再改线。', 'warn');
+  return false;
+}
+
+function saveWires() {
+  bench.wireHistory.push(structuredClone(bench.wires));
+  if (bench.wireHistory.length > 100) bench.wireHistory.shift();
+}
+
+function wiresChanged(message = '') {
+  selectedTerminal = null;
+  checked = false;
+  wiring = evaluateWiring();
+  setNotice('wire-feedback', message);
+  updateWiring();
+  updateStatus();
+}
+
+function pickJack(id) {
+  if (!requireOffline()) return;
+  if (!selectedTerminal || selectedTerminal === id) {
+    selectedTerminal = selectedTerminal === id ? null : id;
+  } else {
+    const wires = bench.wires[circuit];
+    const index = wires.findIndex(([a, b]) => (a === id && b === selectedTerminal) || (b === id && a === selectedTerminal));
+    saveWires();
+    if (index < 0) wires.push([selectedTerminal, id]);
+    else wires.splice(index, 1);
+    wiresChanged(index < 0 ? '导线已接入。' : '导线已拔除。');
+    return;
+  }
+  updateWiring();
+}
+
+function removeWire(index) {
+  if (!requireOffline()) return;
+  saveWires();
+  bench.wires[circuit].splice(index, 1);
+  wiresChanged('导线已拔除。');
+}
+
+function loadWires(reversed) {
+  if (!requireOffline()) return;
+  saveWires();
+  for (const key of circuitKeys) bench.wires[key] = circuits[key].pairs.map(pair => [...pair]);
+  if (reversed) bench.wires.main = mainPairs(permutations[0], permutations[1]);
+  switchCircuit('main');
+  wiresChanged(reversed
+    ? '排故接线已就绪。起动后观察三组灯的变化。'
+    : '示范接线已接入。可在操作台练习起动与并网。');
+}
+
+function switchCircuit(key) {
+  const changed = key !== circuit || !byId('wire-board').querySelector('.rack');
+  circuit = key;
+  selectedTerminal = null;
+  document.querySelectorAll('[data-circuit]').forEach(button => {
+    const active = button.dataset.circuit === key;
+    if (button.getAttribute('role') === 'tab') {
+      button.setAttribute('aria-selected', active);
+      button.tabIndex = active ? 0 : -1;
+    }
+  });
+  byId('wiring-content').setAttribute('aria-labelledby', 'circuit-' + key);
+  if (changed) renderBoard();
+  updateWiring();
+}
+
+function jackElement(terminal, position) {
+  if (!terminal) return document.createElement('span');
+  const [id, label, color] = terminal;
+  const button = document.createElement('button');
+  button.className = 'jack ' + position;
+  button.type = 'button';
+  button.dataset.terminal = id;
+  button.style.setProperty('--terminal', wireColors[color]);
+  button.setAttribute('aria-label', terminalNames.get(id));
+  button.title = terminalNames.get(id);
+  const socket = document.createElement('span');
+  socket.className = 'socket';
+  socket.setAttribute('aria-hidden', 'true');
+  button.append(socket, label);
+  return button;
+}
+
+function renderBoard() {
+  const board = byId('wire-board');
+  const spec = circuits[circuit];
+  board.querySelectorAll('.rack').forEach(rack => rack.remove());
+  board.style.setProperty('--columns', spec.racks.length);
+  board.style.setProperty('--board-width', spec.racks.length === 4 ? '675px' : '525px');
+  for (const rackSpec of spec.racks) {
+    const rack = document.createElement('div');
+    rack.className = 'rack';
+    for (const { code, title, rows } of rackSpec) {
+      const device = document.createElement('section');
+      device.className = 'module';
+      const header = document.createElement('div');
+      header.className = 'module-title';
+      const model = document.createElement('strong');
+      model.textContent = code;
+      header.append(model, title);
+      const body = document.createElement('div');
+      body.className = 'module-body';
+      for (const [left, right] of rows) {
+        const row = document.createElement('div');
+        row.className = 'jack-row';
+        row.append(jackElement(left, 'left'), jackElement(right, 'right'));
+        body.append(row);
+      }
+      device.append(header, body);
+      rack.append(device);
+    }
+    board.append(rack);
+  }
+  byId('wire-scroll').scrollLeft = 0;
+}
+
+function routeText(a, b) {
+  return terminalNames.get(a) + ' ↔ ' + terminalNames.get(b);
+}
+
+function routeItem(a, b, { connected = false, bad = false, index = null } = {}) {
+  const row = document.createElement('li');
+  const label = document.createElement('span');
+  label.textContent = routeText(a, b);
+  row.append(label);
+  if (connected) row.className = 'done';
+  if (bad) row.className = 'bad';
+  if (index !== null) {
+    const button = document.createElement('button');
+    button.className = 'btn quiet remove';
+    button.type = 'button';
+    button.textContent = '拔除';
+    button.dataset.remove = index;
+    button.setAttribute('aria-label', '拔除 ' + label.textContent);
+    row.append(button);
+  } else if (connected) {
+    const mark = document.createElement('span');
+    mark.setAttribute('aria-label', '已接通');
+    mark.textContent = '✓';
+    row.append(mark);
+  }
+  return row;
+}
+
+function updateWiring() {
+  if (!wiring) return;
+  const wires = bench.wires[circuit];
+  const spec = circuits[circuit];
+  const result = wiring.groups[circuit];
+  const terminals = new Set(wires.flat());
+  const selected = byId('selection');
+  if (selectedTerminal) {
+    const name = document.createElement('strong');
+    name.textContent = terminalNames.get(selectedTerminal);
+    selected.replaceChildren('已选 ', name, '。请点另一端子。');
+  } else if (wiredOff()) {
+    selected.textContent = '请选择起始端子。';
+  } else {
+    selected.textContent = '改线前请停机断电。';
+  }
+
+  byId('wire-board').querySelectorAll('[data-terminal]').forEach(button => {
+    button.classList.toggle('connected', terminals.has(button.dataset.terminal));
+    button.setAttribute('aria-pressed', button.dataset.terminal === selectedTerminal);
+  });
+  for (const key of circuitKeys) {
+    const row = byId('group-' + key);
+    const value = wiring.groups[key];
+    row.dataset.ready = value.valid;
+    row.querySelector('output').textContent = value.valid
+      ? '接通 ✓'
+      : value.matched + ' / ' + circuits[key].pairs.length;
+  }
+
+  byId('wire-progress').style.width = wiring.matched / totalPairs * 100 + '%';
+  setText('wire-count', wiring.matched + ' / ' + totalPairs + ' 处连接已接通');
+  byId('wire-undo').disabled = bench.wireHistory.length === 0;
+  byId('wire-clear').disabled = wires.length === 0;
+  setText('wire-notes', spec.note);
+  byId('wire-routes').replaceChildren(...spec.pairs.map(([a, b]) =>
+    routeItem(a, b, { connected: result.actual(a) === result.actual(b) })
+  ));
+  const connected = wires.map(([a, b], index) =>
+    routeItem(a, b, { index, bad: checked && result.bad.includes(index) })
+  );
+  if (connected.length === 0) {
+    const row = document.createElement('li');
+    row.textContent = '本组还没有接线。';
+    connected.push(row);
+  }
+  byId('wire-list').replaceChildren(...connected);
+  drawWires();
+}
+
+function wireCheck() {
+  checked = true;
+  if (wiring.ready) {
+    setNotice('wire-feedback', '回路接通。请到操作台用旋转灯检查相序。', 'ok');
+  } else {
+    const bad = circuitKeys.filter(key => wiring.groups[key].bad.length > 0);
+    if (bad.length) {
+      switchCircuit(bad[0]);
+      setNotice('wire-feedback', '发现跨接错误，已用红色虚线标出本组错线。', 'error');
+    } else {
+      const missing = circuitKeys.find(key => !wiring.groups[key].valid);
+      switchCircuit(missing);
+      setNotice('wire-feedback', '「' + circuits[missing].label + '」还有端子未接通。', 'warn');
+    }
+  }
+  drawWires();
+}
+
+function canvasSurface(canvas) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return null;
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelsWide = Math.round(width * scale);
+  const pixelsHigh = Math.round(height * scale);
+  if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return { ctx, width, height };
+}
+
+function drawWires() {
+  const canvas = byId('wire-layer');
+  const surface = canvasSurface(canvas);
+  if (!surface) return;
+  const { ctx } = surface;
+  const origin = canvas.getBoundingClientRect();
+  const points = new Map();
+  byId('wire-board').querySelectorAll('[data-terminal]').forEach(button => {
+    const rect = button.querySelector('.socket').getBoundingClientRect();
+    points.set(button.dataset.terminal, {
+      x: rect.left - origin.left + rect.width / 2,
+      y: rect.top - origin.top + rect.height / 2,
+      side: button.classList.contains('right') ? 1 : -1,
+      color: button.style.getPropertyValue('--terminal')
+    });
+  });
+  ctx.lineCap = 'round';
+  const result = wiring.groups[circuit];
+  bench.wires[circuit].forEach(([a, b], index) => {
+    const start = points.get(a);
+    const end = points.get(b);
+    if (!start || !end) return;
+    const bad = checked && result.bad.includes(index);
+    const reach = clamp(Math.abs(end.x - start.x) * .44, 22, 138);
+    const slack = 9 + (index % 4) * 7;
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.bezierCurveTo(start.x + start.side * reach, start.y + slack,
+      end.x + end.side * reach, end.y + slack, end.x, end.y);
+    ctx.setLineDash([]);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#0b1014c0';
+    ctx.stroke();
+    ctx.setLineDash(bad ? [5, 4] : []);
+    ctx.lineWidth = a === selectedTerminal || b === selectedTerminal ? 3 : 2;
+    ctx.strokeStyle = bad ? '#ff9e92' : start.color;
+    ctx.stroke();
+  });
+}
+
+const ratedField = 24 / (rotorResistance + 75);
+function freeSpeed() {
+  return bench.armature ? clamp(1498 - 6.5 * bench.rst + .32 * bench.rf1, 0, 1875) : 0;
+}
+
+function targetPower() {
+  return clamp(2.5 * (freeSpeed() - rated.speed), -110, 345);
+}
+
+function phaseDirection(order) {
+  return order[1] === (order[0] + 1) % 3 ? 1 : -1;
+}
+
+function readBench() {
+  const grid = bench.ac ? bench.gridSet : 0;
+  const field = bench.gsField ? 24 / (rotorResistance + bench.rf2) : 0;
+  const speed = bench.breaker ? rated.speed : bench.speed;
+  const emf = rated.voltage * (field / ratedField) * (speed / rated.speed);
+  const voltage = bench.breaker ? grid : emf;
+  const trios = wiring.groups.main;
+  const phaseOffset = phaseOffsets[trios.gen[0]] - phaseOffsets[trios.grid[0]];
+  const sameSequence = phaseDirection(trios.gen) === phaseDirection(trios.grid);
+  const frequency = speed / 30;
+  const slip = frequency - rated.frequency;
+  const angle = bench.breaker ? 0 : wrap(bench.angle + phaseOffset);
+  const lampVoltage = crossPhases.map((genIndex, gridIndex) => {
+    if (!wiring.groups.tracking.valid) return 0;
+    const gridPhase = phaseOffsets[trios.grid[gridIndex]];
+    const genPhase = bench.breaker ? phaseOffsets[trios.grid[genIndex]] : bench.angle + phaseOffsets[trios.gen[genIndex]];
+    const diff = (genPhase - gridPhase) * rad;
+    return Math.hypot(grid - voltage * Math.cos(diff), voltage * Math.sin(diff)) / root3;
+  });
+
+  let p = 0;
+  let q = 0;
+  let current = 0;
+  let unstable = false;
+  if (bench.breaker && grid > 0) {
+    // E and U are line voltages. With armature resistance neglected,
+    // P = EU sin(delta)/Xs and Q = (EU cos(delta) - U²)/Xs.
+    const coupling = grid * emf / reactance;
+    unstable = Math.abs(bench.mechanical) > .97 * coupling;
+    p = clamp(bench.mechanical, -.97 * coupling, .97 * coupling);
+    const qComponent = Math.sqrt(Math.max(0, coupling ** 2 - p ** 2));
+    q = qComponent - grid ** 2 / reactance;
+    current = Math.hypot(p, q) / (root3 * grid);
+  }
+  const signedWattOffset = phaseDirection(trios.grid) * q / root3;
+  return {
+    grid, field, speed, voltage, emf, frequency, slip, angle, sameSequence, lampVoltage, unstable,
+    p, q, current, wattA: (p - signedWattOffset) / 2, wattC: (p + signedWattOffset) / 2,
+    pf: current > .0005 ? p / Math.hypot(p, q) : null
+  };
+}
+
+function syncProblem(r) {
+  if (!wiring.ready) return '四组接线仍有未接通或跨接错误。';
+  if (!bench.ac || !bench.armature || !bench.gsField || r.grid < 1 || r.voltage < 1) return '接通电网，起动机组，并投入 GS 励磁。';
+  if (!r.sameSequence) return '相序不同，三组灯同明同暗。停机断电后互换任意两根相线。';
+  if (Math.abs(r.voltage - r.grid) > syncLimits.voltage) return '两侧电压差过大，请调 Rf2，使 V₂ 接近 V₁。';
+  if (Math.abs(r.slip) > syncLimits.frequency) return '频差过大，请细调转速，让灯缓慢轮流明灭。';
+  if (Math.abs(r.angle) > syncLimits.angle) {
+    return Math.abs(r.slip) < .0005
+      ? '相位差停在合闸窗外。将转速略降，让 A 相灯缓慢变暗。'
+      : '等 A 相灯熄灭、B 与 C 两组灯等亮，再合 S₁。';
+  }
+  return '';
+}
+
+function guideText() {
+  if (!wiring.ready) return '先回到接线台接好四组回路。';
+  if (!bench.master) return bench.hasSynced ? '机组已停电。可以查看数据或再做一次并网练习。' : '确认各开关断开，调压器归零后投总电源。';
+  if (!bench.ac) return '把三相调压器归零并按「交流开」，随后升 V₁ 至 220 V。';
+  if (bench.breaker) return '已并网，转速和机端电压随电网。调 Rf1 改变有功，调 Rf2 改变励磁和无功。';
+  if (bench.gridSet !== rated.voltage) return '调三相调压器，使 V₁ 读数为 220 V。';
+  if (!bench.armature) return '起动前将 Rst 置 180 Ω，Rf1 置 0 Ω。先合 MG 励磁，再合 MG 电枢。';
+  if (!bench.gsField) return '逐步减小 Rst，使转速接近 1500 r/min，再合 GS 24 V 励磁。';
+  return '调 Rf2 使 V₂ 接近 V₁，细调转速使灯缓转。可接通 D53，等 A 相灯熄灭时合闸。';
+}
+
+function updateStatus() {
+  const label = bench.breaker ? '已并网 · S₁ 闭合' : bench.master ? '已上电 · S₁ 断开' : '未上电 · S₁ 断开';
+  const tone = bench.breaker ? 'ok' : bench.master ? 'active' : '';
+  const status = byId('bench-state');
+  status.dataset.tone = tone;
+  setText('bench-state', label);
+  setText('live-guide', guideText());
+  setPressed('master-switch', bench.master);
+  setPressed('mg-field', bench.mgField);
+  setPressed('mg-arm', bench.armature);
+  setPressed('gs-field', bench.gsField);
+  setPressed('d53-switch', bench.d53);
+  setText('d53-switch', bench.d53 ? '琴键接通' : '琴键断开');
+  byId('ac-start').disabled = bench.ac;
+  byId('ac-stop').disabled = !bench.ac;
+  byId('s1-close').disabled = bench.breaker;
+  byId('s1-open').disabled = !bench.breaker;
+  byId('s1-state').dataset.tone = bench.breaker ? 'ok' : bench.trip ? 'active' : '';
+  setText('s1-state', bench.breaker ? 'S₁ 闭合' : bench.trip ? 'S₁ 断开 · 跳闸' : 'S₁ 断开');
+  for (const item of byId('controls').querySelectorAll('[data-id="gridSet"] input, [data-id="gridSet"] button')) item.disabled = bench.breaker;
+}
+
+function finishAction(message, tone = 'ok') {
+  setNotice('control-feedback', message, tone);
+  logEvent(message, tone);
+  updateStatus();
+}
+
+function rejectAction(message) {
+  setNotice('control-feedback', message, 'error');
+  logEvent(message, 'error');
+}
+
+function separate(message, trip = false) {
+  const group = wiring.groups.main;
+  bench.angle = -phaseOffsets[group.gen[0]] + phaseOffsets[group.grid[0]];
+  bench.breaker = false;
+  bench.mechanical = 0;
+  bench.overloadTime = 0;
+  bench.trip = trip ? message : '';
+  finishAction(message, trip ? 'error' : 'ok');
+}
+
+const actions = {
+  master() {
+    if (bench.master) {
+      if (bench.ac || bench.mgField || bench.armature || bench.gsField || bench.d53) return rejectAction('先断开各支路并按「交流停」，再关总电源。');
+      if (bench.gridSet !== 0) return rejectAction('先将三相调压器归零。');
+      bench.master = false;
+      finishAction('总电源已断开。机组停稳后可改线。');
+    } else {
+      if (!wiring.ready) return rejectAction('上电前请先检查四组接线。');
+      if (bench.gridSet !== 0) return rejectAction('上电前将三相调压器旋至零位。');
+      bench.master = true;
+      bench.trip = '';
+      finishAction('总电源接通。');
+    }
+  },
+  acOn() {
+    if (!bench.master) return rejectAction('请先合上总电源。');
+    if (bench.gridSet !== 0) return rejectAction('请将三相调压器退回零位，再按「交流开」。');
+    bench.ac = true;
+    finishAction('三相交流电源已开启。');
+  },
+  acOff() {
+    if (bench.breaker) return rejectAction('请先断开 S₁。');
+    bench.ac = false;
+    bench.d53 = false;
+    finishAction('三相交流电源已停止。');
+  },
+  mgField() {
+    if (!bench.mgField && (!bench.master || !bench.ac)) return rejectAction('请先接通总电源并按「交流开」。');
+    if (bench.mgField && bench.armature) return rejectAction('请先断开 MG 电枢，再断开 MG 励磁。');
+    bench.mgField = !bench.mgField;
+    finishAction(bench.mgField ? 'MG 励磁已接通。' : 'MG 励磁已断开。');
+  },
+  armature() {
+    if (bench.armature) {
+      if (bench.breaker) return rejectAction('请先分闸，再停原动机。');
+      if (bench.rst !== maxStart) return rejectAction('将 Rst 回到最大 180 Ω，再断 MG 电枢。');
+      bench.armature = false;
+      finishAction('MG 电枢已断开，机组减速。');
+    } else {
+      if (!bench.master || !bench.ac || !bench.mgField) return rejectAction('起动 MG 应先接通 MG 励磁。');
+      if (bench.rst !== maxStart || bench.rf1 !== 0) return rejectAction('起动前将 Rst 置 180 Ω、Rf1 置 0 Ω。');
+      bench.armature = true;
+      finishAction('MG 电枢接通。逐步减小 Rst，观察转速。');
+    }
+  },
+  gsField() {
+    if (bench.breaker) return rejectAction('请先断开 S₁，再断发电机励磁。');
+    if (!bench.gsField && !bench.armature) return rejectAction('先起动 MG，再投入 GS 24 V 励磁。');
+    bench.gsField = !bench.gsField;
+    finishAction(bench.gsField ? 'GS 24 V 励磁接通。调 Rf2 观察 If 与 V₂。' : 'GS 励磁已断开。');
+  },
+  d53() {
+    if (!bench.ac && !bench.d53) return rejectAction('先投入交流电源，再接通 D53。');
+    bench.d53 = !bench.d53;
+    finishAction(bench.d53 ? 'D53 琴键接通。' : 'D53 琴键断开。');
+  },
+  close() {
+    const r = readBench();
+    const problem = syncProblem(r);
+    if (problem) {
+      const message = '模拟闭锁，S₁ 保持断开。' + problem;
+      bench.rejectedUntil = performance.now() + 3000;
+      setNotice('control-feedback', message, 'error');
+      logEvent(message, 'error');
+      return;
+    }
+    bench.breaker = true;
+    bench.hasSynced = true;
+    bench.speed = rated.speed;
+    bench.mechanical = targetPower();
+    bench.trip = '';
+    finishAction('S₁ 已闭合，发电机投入并联运行。');
+  },
+  open() {
+    const note = bench.d53 ? '按实验顺序停机时应先断开 D53 琴键。' : '';
+    separate('S₁ 已分闸，发电机与电网解列。' + note);
+  }
+};
+
+function stepMachine(dt) {
+  const speed = bench.breaker ? rated.speed : freeSpeed();
+  bench.speed += (speed - bench.speed) * (1 - Math.exp(-dt / (bench.armature ? .22 : .50)));
+  if (!bench.armature && bench.speed < .1) bench.speed = 0;
+  if (!bench.breaker) {
+    bench.angle = wrap(bench.angle + (bench.speed / 30 - rated.frequency) * 360 * dt);
+  } else {
+    bench.mechanical += (targetPower() - bench.mechanical) * (1 - Math.exp(-dt / .24));
+  }
+  const r = readBench();
+  if (bench.breaker && (r.unstable || r.current > 1.16 * rated.current)) {
+    bench.overloadTime += dt;
+    if (bench.overloadTime > 1.1) {
+      separate(r.unstable ? '模拟跳闸。励磁不足或机械输入过大，超出稳态同步范围。' :
+        '模拟过流跳闸。先减小机械输入或将励磁调回适当范围。', true);
+    }
+  } else {
+    bench.overloadTime = 0;
+  }
+  const fade = 1 - Math.exp(-dt / (Math.abs(r.slip) > 1.2 && !bench.breaker ? .17 : .065));
+  r.lampVoltage.forEach((voltage, index) => {
+    const target = clamp((voltage / rated.voltage) ** 2.2, 0, 1);
+    lampDisplay[index] += (target - lampDisplay[index]) * fade;
+  });
+  return r;
+}
+
+function readFixed(value, places) {
+  if (Math.abs(value) < .5 * 10 ** -places) return (0).toFixed(places);
+  return value.toFixed(places);
+}
+
+function signed(value, places) {
+  const text = readFixed(value, places);
+  return (Number(text) > 0 ? '+' : '') + text;
+}
+
+function updateLive(r) {
+  setText('grid-v', readFixed(r.grid, 1));
+  setText('machine-v', readFixed(r.voltage, 1));
+  setText('speed', readFixed(r.speed, 1));
+  setText('field-i', readFixed(r.field, 3));
+  setText('stator-i', readFixed(r.current, 3));
+  setText('power-p', readFixed(r.p, 1));
+  setText('power-q', readFixed(r.q, 1));
+  const amps = r.current.toFixed(3);
+  const pf = r.pf === null ? '—' : r.pf.toFixed(3);
+  setText('other-meters', 'IA ' + amps + ' A　 IB ' + amps + ' A　 IC ' + amps + ' A　 PⅠ ' +
+    readFixed(r.wattA, 1) + ' W　 PⅡ ' + readFixed(r.wattC, 1) + ' W　 cosφ ' + pf);
+  byId('stator-readout').dataset.tone = r.current > rated.current ? 'warn' : '';
+  const phaseLamps = document.querySelectorAll('[data-lamp]');
+  r.lampVoltage.forEach((voltage, index) => {
+    phaseLamps[index].style.setProperty('--intensity', displayLamp(index));
+    setText('lamp-' + index, readFixed(voltage, 0) + ' V');
+  });
+  const metersOn = bench.d53 && r.grid >= 1 && r.voltage >= 1;
+  const ready = metersOn && (r.sameSequence || bench.breaker);
+  setText('diff-v', metersOn ? signed(r.voltage - r.grid, 1) + ' V' : '—');
+  setText('diff-f', metersOn ? signed(r.slip, 3) + ' Hz' : '—');
+  setText('diff-s', ready ? signed(r.angle, 0) + '°' : '—');
+  let note = '接通琴键后可看电压差、频率差与相位。';
+  if (bench.d53) {
+    if (!metersOn) note = '等待两侧电压建立。';
+    else if (!r.sameSequence) note = '相序不一致。停机换线后再观察 S 表。';
+    else if (bench.breaker) note = '两侧端电压同相，S 表指针锁在同步点。';
+    else if (Math.abs(r.slip) < .0005) note = '频率相同，S 指针静止。';
+    else note = '机侧 ' + r.frequency.toFixed(3) + ' Hz · S 指针' + (r.slip < 0 ? '逆时针' : '顺时针');
+  }
+  setText('freq-note', note);
+  if (bench.trip) {
+    setNotice('sync-feedback', bench.trip, 'error');
+  } else if (bench.breaker) {
+    setNotice('sync-feedback', r.current > rated.current
+      ? '定子电流超过仿真额定值 0.65 A。'
+      : '已并网。A 相灯熄灭，交叉接法的 B、C 灯仍等亮。', r.current > rated.current ? 'warn' : 'ok');
+  } else {
+    const issue = syncProblem(r);
+    const rejected = issue && performance.now() < bench.rejectedUntil;
+    setNotice('sync-feedback', rejected ? '模拟闭锁。' + issue :
+      issue || 'A 相灯已进入暗区，其他两组接近等亮。可合 S₁。', rejected ? 'error' : issue ? '' : 'ok');
+  }
+  analogMeter('dial-v', 'V · 电压差', metersOn ? clamp((r.voltage - r.grid) / 20, -1, 1) : null);
+  analogMeter('dial-f', 'Hz · 频率差', metersOn ? clamp(r.slip / .5, -1, 1) : null);
+  phaseMeter(ready ? r.angle : null);
+}
+
+function displayLamp(index) {
+  const reduced = motionPreference.matches;
+  return (reduced ? Math.round(lampDisplay[index] * 4) / 4 : lampDisplay[index]).toFixed(3);
+}
+
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function needle(ctx, x, y, length, angle, active) {
+  ctx.strokeStyle = active ? '#efbc78' : '#58676a';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + Math.sin(angle) * length, y - Math.cos(angle) * length);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fill();
+}
+
+function analogMeter(id, title, value) {
+  const surface = canvasSurface(byId(id));
+  if (!surface) return;
+  const { ctx, width, height } = surface;
+  const x = width / 2;
+  const y = height - 21;
+  const radius = Math.min(width * .43, 49);
+  ctx.beginPath();
+  ctx.arc(x, y, radius, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.strokeStyle = '#536368';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  for (let tick = -4; tick <= 4; tick++) {
+    const angle = tick * .285;
+    const extra = tick % 2 === 0 ? 6 : 3;
+    ctx.strokeStyle = tick === 0 ? '#99b1b4' : '#536368';
+    ctx.beginPath();
+    ctx.moveTo(x + Math.sin(angle) * radius, y - Math.cos(angle) * radius);
+    ctx.lineTo(x + Math.sin(angle) * (radius - extra), y - Math.cos(angle) * (radius - extra));
+    ctx.stroke();
+  }
+  needle(ctx, x, y, radius - 7, (value || 0) * 1.14, value !== null);
+  ctx.fillStyle = '#a8b6b7';
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, x, height - 4);
+}
+
+function phaseMeter(angle) {
+  const surface = canvasSurface(byId('dial-s'));
+  if (!surface) return;
+  const { ctx, width, height } = surface;
+  const x = width / 2;
+  const y = (height - 15) / 2;
+  const radius = Math.min(width * .37, 30);
+  ctx.strokeStyle = '#526366';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let tick = 0; tick < 12; tick++) {
+    const t = tick * Math.PI / 6;
+    ctx.strokeStyle = tick === 0 ? '#8bdcc6' : '#617478';
+    ctx.lineWidth = tick === 0 ? 2 : 1;
+    const inset = (tick % 3 === 0 ? 5 : 3);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.sin(t) * radius, y - Math.cos(t) * radius);
+    ctx.lineTo(x + Math.sin(t) * (radius - inset), y - Math.cos(t) * (radius - inset));
+    ctx.stroke();
+  }
+  needle(ctx, x, y, radius - 7, (angle || 0) * rad, angle !== null);
+  ctx.fillStyle = '#a8b6b7';
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('S · 相位', x, height - 3);
+}
+
+function renderControls() {
+  byId('controls').innerHTML = controls.map(spec =>
+    '<div class="adjuster" data-id="' + spec.id + '">' +
+      '<div class="adjuster-head"><label for="' + spec.id + '-number">' + spec.label + '</label><small class="mono">' + spec.module + '</small></div>' +
+      '<div class="adjuster-line">' +
+        '<input type="range" id="' + spec.id + '-range" aria-label="' + spec.plain + '滑块" min="0" max="' + spec.max + '" step="' + spec.step + '">' +
+        '<button class="btn quiet" type="button" data-step="-1" aria-label="' + spec.plain + '减小">−</button>' +
+        '<input type="number" inputmode="decimal" id="' + spec.id + '-number" min="0" max="' + spec.max + '" step="' + spec.step + '">' +
+        '<button class="btn quiet" type="button" data-step="1" aria-label="' + spec.plain + '增大">+</button>' +
+        '<span class="unit">' + spec.unit + '</span>' +
+      '</div><div class="adjuster-endpoints"><small>0</small><small>' + spec.max + ' ' + spec.unit + '</small></div>' +
+    '</div>').join('');
+  updateInputs();
+}
+
+function updateInputs(only) {
+  for (const { id } of controls) {
+    if (only && id !== only) continue;
+    byId(id + '-range').value = bench[id];
+    byId(id + '-number').value = bench[id];
+    const quickInput = byId('quick-' + id);
+    if (quickInput) quickInput.value = bench[id];
+  }
+}
+
+function adjust(id, value) {
+  const spec = controls.find(item => item.id === id);
+  if ((bench.breaker && id === 'gridSet') || !Number.isFinite(value)) {
+    updateInputs(id);
+    return;
+  }
+  const adjusted = clamp(Math.round(value / spec.step) * spec.step, 0, spec.max);
+  if (!bench.breaker && bench.trip && bench[id] !== adjusted) {
+    bench.trip = '';
+    updateStatus();
+  }
+  bench[id] = adjusted;
+  updateInputs(id);
+  setText('live-guide', guideText());
+}
+
+const columns = {
+  p: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'PⅠ (W)', 'PⅡ (W)', 'P₂ (W)', 'cosφ'],
+  q: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'I<sub>f</sub> (A)', 'cosφ']
+};
+const maxRows = { p: 7, q: 10 };
+const halfPower = rated.power / 2;
+
+function atHalfPower(r) {
+  return Math.abs(r.p - halfPower) <= .025 * rated.power;
+}
+
+function switchSheet(key) {
+  sheet = key;
+  byId('table-view').setAttribute('aria-labelledby', 'table-tab-' + key);
+  document.querySelectorAll('[data-sheet]').forEach(button => {
+    button.setAttribute('aria-selected', button.dataset.sheet === key);
+    button.tabIndex = button.dataset.sheet === key ? 0 : -1;
+  });
+  setNotice('data-feedback', '');
+  renderSheet();
+  updateDataLive(readBench());
+}
+
+function renderSheet() {
+  const active = sheet === 'p';
+  const rows = bench.rows[sheet];
+  setText('data-title', active ? '有功功率调节' : '恒有功下的励磁调节');
+  setText('data-count', rows.length + ' / ' + maxRows[sheet] + ' 组');
+  setText('data-instruction', active
+    ? '先使 I 接近零并标定 If₀，保持 If 不变，逐步增大 Rf1，从近零至额定电流采 6–7 组。'
+    : '让 P₂ 接近 100 W。从过励侧额定电流出发，增大 Rf2，经过电流最低点，再到欠励侧额定电流，共采 9–10 组。');
+  setText('data-help', active
+    ? 'I = (I_A + I_B + I_C) / 3　 P₂ = PⅠ + PⅡ　 cosφ = P₂ / (√3 UI)'
+    : 'Q > 0 时过励并向电网送出无功。Q < 0 时欠励并从电网吸收无功。');
+  setText('chart-title', active ? '当前读数' : 'V 形曲线');
+  byId('active-note').hidden = !active;
+  byId('chart-box').hidden = active;
+  byId('field-zero').hidden = !active;
+  byId('remove-row').disabled = rows.length === 0;
+  byId('export').disabled = rows.length === 0;
+  byId('capture').disabled = rows.length >= maxRows[sheet];
+  const head = document.createElement('tr');
+  head.innerHTML = columns[sheet].map(title => '<th scope="col">' + title + '</th>').join('');
+  byId('sheet-head').replaceChildren(head);
+  const body = Array.from({ length: maxRows[sheet] }, (_, index) => {
+    const row = rows[index];
+    const element = document.createElement('tr');
+    if (!row) element.className = 'empty';
+    const values = row ? rowCells(row, active) : Array(columns[sheet].length - 1).fill('—');
+    for (const value of [index + 1, ...values]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      element.append(cell);
+    }
+    return element;
+  });
+  byId('sheet-body').replaceChildren(...body);
+}
+
+function rowCells(row, active) {
+  const current = readFixed(row.current, 3);
+  const pf = row.pf === null ? '—' : readFixed(row.pf, 3);
+  return [current, current, current, current,
+    ...(active ? [readFixed(row.wattA, 1), readFixed(row.wattC, 1), readFixed(row.p, 1)] : [readFixed(row.field, 3)]),
+    pf];
+}
+
+function setFieldZero() {
+  const r = readBench();
+  if (!bench.breaker) return setNotice('data-feedback', '请先合 S₁，将发电机投入并网运行。', 'warn');
+  if (r.current > .035 || Math.abs(r.p - targetPower()) > 2.5) {
+    return setNotice('data-feedback', '调 Rf1 和 Rf2，使定子电流稳定在 0.035 A 以内，再标定。', 'warn');
+  }
+  if (bench.rows.p.length) {
+    return setNotice('data-feedback', '表 6-1 已有数据，请保持已有 If₀。撤销旧数据后可重新标定。', 'warn');
+  }
+  bench.fieldZero = r.field;
+  setNotice('data-feedback', '已标定 If₀ = ' + r.field.toFixed(3) + ' A。保持 Rf2 不动，调 Rf1 并逐组记录。', 'ok');
+  updateDataLive(r);
+}
+
+function captureReading() {
+  const r = readBench();
+  const active = sheet === 'p';
+  const rows = bench.rows[sheet];
+  if (!bench.breaker) return setNotice('data-feedback', '请先合 S₁，将发电机投入并网运行。', 'warn');
+  if (Math.abs(r.p - targetPower()) > 2.5) return setNotice('data-feedback', '等功率读数稳定后再记录。', 'warn');
+  if (r.current > rated.current + .005) return setNotice('data-feedback', '定子电流超过 0.65 A。调回额定范围，再记录。', 'warn');
+  if (active && bench.fieldZero === null) return setNotice('data-feedback', '先用「标定 If₀」记录定子电流接近零时的励磁。', 'warn');
+  if (active && Math.abs(r.field - bench.fieldZero) > .002) return setNotice('data-feedback', '请保持励磁电流 If 为已标定的 If₀。', 'warn');
+  if (!active && !atHalfPower(r)) return setNotice('data-feedback', '把 P₂ 调到约 100 W（95–105 W），再改变 Rf2 采点。', 'warn');
+  if (rows.some(row => active ? Math.abs(row.p - r.p) < 1 : Math.abs(row.field - r.field) < .0006)) {
+    return setNotice('data-feedback', active ? '此功率点已记录，请换一个 Rf1 值。' : '此励磁点已记录，请换一个 Rf2 值。', 'warn');
+  }
+  if (rows.length >= maxRows[sheet]) return;
+  rows.push(r);
+  renderSheet();
+  updateDataLive(r);
+  const message = active && rows.length >= 6
+    ? '已记录 ' + rows.length + ' 组有功调节数据。'
+    : '已记录第 ' + rows.length + ' 组。';
+  setNotice('data-feedback', message, 'ok');
+}
+
+function updateDataLive(r) {
+  const first = bench.rows[sheet][0];
+  const voltage = first ? first.grid.toFixed(1) : r.grid ? r.grid.toFixed(1) : '—';
+  if (sheet === 'p') {
+    const reference = bench.fieldZero === null ? '—' : bench.fieldZero.toFixed(3);
+    setText('sheet-info', 'U = ' + voltage + ' V (Y)　 If₀ = ' + reference + ' A');
+  } else {
+    setText('sheet-info', 'n = ' + (first || bench.breaker ? rated.speed : '—') + ' r/min　 U = ' + voltage + ' V　 P₂ ≈ ' + halfPower + ' W');
+  }
+  byId('quick-controls').hidden = !bench.breaker;
+  if (!bench.breaker) {
+    setText('live-data', '合上 S₁ 后可读取并网数据。');
+  } else {
+    const pf = r.pf === null ? '—' : readFixed(r.pf, 3);
+    setText('live-data', 'I ' + r.current.toFixed(3) + ' A　 If ' + r.field.toFixed(3) + ' A　 P₂ ' +
+      readFixed(r.p, 1) + ' W　 Q ' + signed(r.q, 1) + ' var　 cosφ ' + pf);
+  }
+  if (sheet === 'q') {
+    const groups = bench.rows.q;
+    let hint = '采点后按 If 从小到大连线。';
+    if (groups.length) {
+      const minimum = groups.reduce((low, row) => row.current < low.current ? row : low);
+      hint = '已记录最低点 I = ' + minimum.current.toFixed(3) + ' A，If = ' + minimum.field.toFixed(3) + ' A。';
+      if (!groups.some(row => row.q < -6) || !groups.some(row => row.q > 6)) {
+        hint += ' 继续采集过励和欠励两侧的数据。';
+      }
+    }
+    setText('chart-note', hint);
+    drawChart(bench.breaker && atHalfPower(r) ? r : null);
+  }
+}
+
+function drawChart(live) {
+  const surface = canvasSurface(byId('v-chart'));
+  if (!surface) return;
+  const { ctx, width, height } = surface;
+  const left = 39;
+  const top = 28;
+  const right = width - 13;
+  const bottom = height - 43;
+  const minField = .08;
+  const maxField = .22;
+  const maxCurrent = .76;
+  const x = value => left + (value - minField) / (maxField - minField) * (right - left);
+  const y = value => bottom - value / maxCurrent * (bottom - top);
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  for (let index = 0; index <= 5; index++) {
+    const value = index * .15;
+    ctx.strokeStyle = '#2c3b3f';
+    ctx.beginPath();
+    ctx.moveTo(left, y(value));
+    ctx.lineTo(right, y(value));
+    ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#a8b6b7';
+    ctx.fillText(value.toFixed(2), left - 6, y(value));
+  }
+  for (let index = 0; index <= 7; index++) {
+    const value = minField + index * .02;
+    ctx.strokeStyle = '#29383a';
+    ctx.beginPath();
+    ctx.moveTo(x(value), top);
+    ctx.lineTo(x(value), bottom);
+    ctx.stroke();
+    if (width >= 360 || index % 2 === 0 || index === 7) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a8b6b7';
+      ctx.fillText(value.toFixed(2), x(value), bottom + 13);
+    }
+  }
+  ctx.strokeStyle = '#799092';
+  ctx.beginPath();
+  ctx.moveTo(left, top);
+  ctx.lineTo(left, bottom);
+  ctx.lineTo(right, bottom);
+  ctx.stroke();
+  ctx.fillStyle = '#c8d2d2';
+  ctx.textAlign = 'left';
+  ctx.fillText('I (A)', 8, 12);
+  ctx.textAlign = 'center';
+  ctx.fillText('If (A)', (left + right) / 2, height - 9);
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = '#a48358';
+  ctx.beginPath();
+  ctx.moveTo(left, y(rated.current));
+  ctx.lineTo(right, y(rated.current));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#efbc78';
+  ctx.textAlign = 'right';
+  ctx.fillText('Iₙ 0.65 A', right - 4, y(rated.current) - 8);
+
+  const points = [...bench.rows.q].sort((a, b) => a.field - b.field);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left - 4, top - 3, right - left + 8, bottom - top + 7);
+  ctx.clip();
+  if (points.length) {
+    ctx.beginPath();
+    points.forEach((row, index) => {
+      if (index === 0) ctx.moveTo(x(row.field), y(row.current));
+      else ctx.lineTo(x(row.field), y(row.current));
+    });
+    ctx.strokeStyle = '#8cdbc8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (const row of points) {
+      ctx.fillStyle = row.q > 6 ? '#efbc78' : row.q < -6 ? '#79b9ef' : '#8cdbc8';
+      ctx.beginPath();
+      ctx.arc(x(row.field), y(row.current), 4, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  } else if (!live) {
+    ctx.font = '13px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a8b6b7';
+    ctx.fillText('等待记录励磁数据', (left + right) / 2, y(.36));
+  }
+  if (live) {
+    ctx.beginPath();
+    ctx.arc(x(live.field), y(live.current), 6, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#d8dfe0';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function exportCsv() {
+  const rows = bench.rows[sheet];
+  if (!rows.length) return;
+  const active = sheet === 'p';
+  const standardColumns = active
+    ? ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'PI (W)', 'PII (W)', 'P2 (W)', 'cosφ']
+    : ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'If (A)', 'cosφ'];
+  const note = active ? ['线电压 (V)', rows[0].grid.toFixed(1), 'If0 (A)', bench.fieldZero.toFixed(3)]
+    : ['转速 (r/min)', rated.speed, '线电压 (V)', rows[0].grid.toFixed(1), '目标有功 (W)', halfPower];
+  const records = rows.map((row, index) => [index + 1, ...rowCells(row, active)].join(','));
+  const contents = [note.join(','), standardColumns.join(','), ...records].join('\r\n');
+  const file = new Blob(['\ufeff' + contents], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = active ? '并网实验_表6-1.csv' : '并网实验_表6-2.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function setView(key, focus = false) {
+  view = key;
+  if (focus) byId('tab-' + key).focus({ preventScroll: true });
+  document.querySelectorAll('[data-view]').forEach(button => {
+    const active = button.dataset.view === key;
+    button.setAttribute('aria-selected', active);
+    button.tabIndex = active ? 0 : -1;
+    byId('view-' + button.dataset.view).hidden = !active;
+  });
+  if (key === 'wire') updateWiring();
+  if (key === 'live') updateLive(readBench());
+  if (key === 'record') {
+    renderSheet();
+    updateDataLive(readBench());
+  }
+}
+
+function addWiringTabs() {
+  for (const key of circuitKeys) {
+    const button = document.createElement('button');
+    button.id = 'circuit-' + key;
+    button.className = 'subtab';
+    button.type = 'button';
+    button.dataset.circuit = key;
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-controls', 'wiring-content');
+    button.textContent = circuits[key].label;
+    byId('wiring-tabs').append(button);
+
+    const overview = document.createElement('button');
+    overview.type = 'button';
+    overview.className = 'group-row';
+    overview.id = 'group-' + key;
+    overview.dataset.circuit = key;
+    overview.append(circuits[key].label, document.createElement('output'));
+    byId('group-list').append(overview);
+  }
+}
+
+function resetBench() {
+  bench = newBench();
+  lampDisplay = [0, 0, 0];
+  wiresChanged();
+  switchCircuit('main');
+  switchSheet('p');
+  updateInputs();
+  byId('wire-guide').open = false;
+  renderLog();
+  setView('wire', true);
+  setNotice('control-feedback', '按实验步骤操作开关。');
+  window.scrollTo(0, 0);
+}
+
+wiring = evaluateWiring();
+addWiringTabs();
+renderControls();
+switchCircuit('main');
+renderLog();
+updateStatus();
+renderSheet();
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  const { view: tab, go, circuit: group, sheet: targetSheet, terminal, remove, action, step } = button.dataset;
+  if (tab) setView(tab);
+  if (go) {
+    setView(go, true);
+    window.scrollTo(0, 0);
+  }
+  if (group) switchCircuit(group);
+  if (targetSheet) switchSheet(targetSheet);
+  if (terminal) pickJack(terminal);
+  if (remove !== undefined) removeWire(Number(remove));
+  if (action) {
+    actions[action]();
+    updateLive(readBench());
+  }
+  if (step) {
+    const id = button.closest('[data-id]').dataset.id;
+    const spec = controls.find(item => item.id === id);
+    adjust(id, bench[id] + Number(step) * spec.step);
+  }
+});
+
+byId('wire-check').addEventListener('click', wireCheck);
+byId('wire-demo').addEventListener('click', () => loadWires(false));
+byId('wire-fault').addEventListener('click', () => loadWires(true));
+byId('wire-undo').addEventListener('click', () => {
+  if (!requireOffline() || !bench.wireHistory.length) return;
+  bench.wires = bench.wireHistory.pop();
+  wiresChanged('已撤销上一步接线操作。');
+});
+byId('wire-clear').addEventListener('click', () => {
+  if (!requireOffline()) return;
+  saveWires();
+  bench.wires[circuit] = [];
+  wiresChanged('本组接线已清空。');
+});
+
+byId('help-open').addEventListener('click', () => byId('help-dialog').showModal());
+byId('reset-open').addEventListener('click', () => {
+  const dialog = byId('reset-dialog');
+  dialog.returnValue = '';
+  dialog.showModal();
+});
+byId('reset-dialog').addEventListener('close', event => {
+  if (event.currentTarget.returnValue === 'reset') resetBench();
+});
+byId('capture').addEventListener('click', captureReading);
+byId('field-zero').addEventListener('click', setFieldZero);
+byId('remove-row').addEventListener('click', () => {
+  if (!bench.rows[sheet].length) return;
+  bench.rows[sheet].pop();
+  renderSheet();
+  updateDataLive(readBench());
+  setNotice('data-feedback', '已撤销末条记录。');
+});
+byId('export').addEventListener('click', exportCsv);
+
+byId('controls').addEventListener('input', event => {
+  const input = event.target;
+  if (input.type === 'range') adjust(input.closest('[data-id]').dataset.id, input.valueAsNumber);
+});
+document.querySelectorAll('#controls input[type="number"], #quick-controls input').forEach(input => {
+  input.addEventListener('change', () => adjust(input.closest('[data-id]').dataset.id, input.valueAsNumber));
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('input[type="number"]')) event.target.blur();
+  if (event.key === 'Escape' && selectedTerminal && view === 'wire') {
+    selectedTerminal = null;
+    updateWiring();
+  }
+  if (!event.target.matches('[role="tab"]')) return;
+  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+  if (!keys.includes(event.key)) return;
+  const tabs = [...event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+  const index = tabs.indexOf(event.target);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+});
+
+new ResizeObserver(drawWires).observe(byId('wire-board'));
+let beforeFrame = performance.now();
+let beforeRender = 0;
+function animate(now) {
+  const dt = clamp((now - beforeFrame) / 1000, 0, .09);
+  beforeFrame = now;
+  const r = stepMachine(dt);
+  if (now - beforeRender > 31) {
+    if (view === 'live') updateLive(r);
+    if (view === 'record') updateDataLive(r);
+    beforeRender = now;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
