@@ -40,8 +40,11 @@
       return;
     }
     unlocked = true;
-    status.textContent = '开挂模式已解锁。关闭面板，在实验记录区生成一组演示数据。';
-    for (const button of document.querySelectorAll('[data-unlock-generator]')) button.hidden = false;
+    const generators = [...document.querySelectorAll('[data-unlock-generator]')];
+    for (const button of generators) button.hidden = false;
+    status.textContent = generators.some(button => button.disabled)
+      ? '部分实验的生成模块加载失败，请刷新页面后重新解锁。'
+      : '开挂模式已解锁。关闭面板，在实验记录区生成一组演示数据。';
   }
 
   controller.addEventListener('click', event => {

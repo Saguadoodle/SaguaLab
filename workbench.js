@@ -427,7 +427,8 @@
     for (const key of Object.keys(session.controls)) syncKnob(key, session);
     renderLive();
   });
-  byId('unit-generate').addEventListener('click', () => {
+  const generateButton = byId('unit-generate');
+  generateButton.addEventListener('click', () => {
     const session = currentSession();
     const rows = assist.generate(session);
     if (rows.length) {
@@ -439,6 +440,7 @@
     }
     renderLive();
   });
+  generateButton.disabled = false;
   byId('unit-help-open').addEventListener('click', () => byId('unit-help-dialog').showModal());
   byId('unit-reset-open').addEventListener('click', () => {
     const dialog = byId('unit-reset-dialog');

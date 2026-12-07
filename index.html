@@ -377,7 +377,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
           <button class="btn quiet" id="unit-undo" type="button" disabled>撤销末条</button>
           <button class="btn" id="unit-excel" type="button" disabled>下载 Excel</button>
           <button class="btn quiet" id="unit-export" type="button" disabled>下载 CSV</button>
-          <button class="btn arcade-action" id="unit-generate" type="button" data-unlock-generator hidden>生成仿真数据</button>
+          <button class="btn arcade-action" id="unit-generate" type="button" data-unlock-generator disabled hidden>生成仿真数据</button>
         </div>
         <progress id="unit-progress" max="1" value="0" aria-label="采样进度" hidden></progress>
         <p class="notice" id="unit-message" role="status"></p>
@@ -564,7 +564,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
           <button class="btn quiet" type="button" id="remove-row">撤销末条</button>
           <button class="btn" type="button" id="export-excel">下载 Excel</button>
           <button class="btn quiet" type="button" id="export">下载 CSV</button>
-          <button class="btn arcade-action" type="button" id="grid-generate" data-unlock-generator hidden>生成仿真数据</button>
+          <button class="btn arcade-action" type="button" id="grid-generate" data-unlock-generator disabled hidden>生成仿真数据</button>
           <button class="btn quiet" type="button" data-go="live">返回操作台</button>
         </div>
         <p class="notice data-message" id="data-feedback" aria-live="polite"></p>
@@ -699,9 +699,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     <button class="btn primary" value="reset">清空并重新开始</button>
   </form>
 </dialog>
-<script src="./machines.js"></script>
-<script src="./excel.js"></script>
-<script src="./lab-ui.js"></script>
+<!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
+<script src="./machines.js?v=20261208.2"></script>
+<script src="./excel.js?v=20261208.2"></script>
+<script src="./lab-ui.js?v=20261208.2"></script>
 <script>
 globalThis.machineLabMode = { real: false };
 globalThis.downloadLabCsv = (() => {
@@ -2251,7 +2252,9 @@ byId('wire-colors').addEventListener('click', event => {
 
 byId('export').addEventListener('click', () => exportSheet());
 byId('export-excel').addEventListener('click', () => exportSheet(true));
-byId('grid-generate').addEventListener('click', generateGridRows);
+const generateButton = byId('grid-generate');
+generateButton.addEventListener('click', generateGridRows);
+generateButton.disabled = false;
 ui.steps(byId('grid-steps'), true, skipGridStep);
 
 byId('controls').addEventListener('input', event => {
@@ -2305,10 +2308,10 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js"></script>
-<script src="./experiment-session.js"></script>
-<script src="./lab-assist.js"></script>
-<script src="./workbench.js"></script>
-<script src="./arcade.js"></script>
+<script src="./experiment-settings.js?v=20261208.2"></script>
+<script src="./experiment-session.js?v=20261208.2"></script>
+<script src="./lab-assist.js?v=20261208.2"></script>
+<script src="./workbench.js?v=20261208.2"></script>
+<script src="./arcade.js?v=20261208.2"></script>
 </body>
 </html>
