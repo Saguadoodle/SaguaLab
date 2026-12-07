@@ -296,6 +296,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
 }
 </style>
 <link rel="stylesheet" href="./workbench.css">
+<link rel="stylesheet" href="./instrument-panel.css">
 </head>
 <body>
 <header class="top workbench-top">
@@ -308,6 +309,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         </button>
         <button class="btn quiet" id="simulation-info" type="button">模式说明</button>
       </div>
+      <button class="btn quiet" id="overview-open" type="button">实验简介</button>
       <button class="btn quiet" id="unit-help-open" type="button" hidden>实验步骤</button>
       <button class="btn quiet" id="unit-reset-open" type="button" hidden>重新开始</button>
       <button class="btn quiet" id="help-open" type="button">实验步骤</button>
@@ -329,6 +331,11 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
       <span class="state" id="unit-state">回路断开</span>
     </div>
     <nav class="unit-tabs" id="unit-tabs" aria-label="试验项目"></nav>
+    <details class="panel guided">
+      <summary>步骤导航 · 一键跳过</summary>
+      <p class="fine">选择任一步，系统会补齐前置条件。辅助采样会标明来源。</p>
+      <ol class="step-rail" id="unit-steps"></ol>
+    </details>
 
     <div class="unit-grid">
       <section class="panel unit-panel" aria-labelledby="unit-circuit-heading">
@@ -368,7 +375,9 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         <div class="actions data-actions">
           <button class="btn primary" id="unit-capture" type="button">记录读数</button>
           <button class="btn quiet" id="unit-undo" type="button" disabled>撤销末条</button>
+          <button class="btn" id="unit-excel" type="button" disabled>下载 Excel</button>
           <button class="btn quiet" id="unit-export" type="button" disabled>下载 CSV</button>
+          <button class="btn arcade-action" id="unit-generate" type="button" data-unlock-generator hidden>生成仿真数据</button>
         </div>
         <progress id="unit-progress" max="1" value="0" aria-label="采样进度" hidden></progress>
         <p class="notice" id="unit-message" role="status"></p>
@@ -397,6 +406,12 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     </div>
     <span class="state" id="bench-state">未上电 · S₁ 断开</span>
   </div>
+  <details class="panel guided">
+    <summary>步骤导航 · 一键跳过</summary>
+    <p class="fine">辅助操作沿用相序和同期闭锁条件，最后可一键解列停机。</p>
+    <ol class="step-rail" id="grid-steps"></ol>
+    <p class="notice" id="grid-assisted" role="status"></p>
+  </details>
   <nav class="tabs" aria-label="实验工作区" role="tablist">
     <button class="tab" type="button" role="tab" id="tab-wire" data-view="wire" aria-controls="view-wire" aria-selected="true">接线台</button>
     <button class="tab" type="button" role="tab" id="tab-live" data-view="live" aria-controls="view-live" aria-selected="false" tabindex="-1">并网操作</button>
@@ -417,6 +432,14 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
             </div>
           </div>
           <div class="wire-toolbar">
+            <div class="wire-colors" id="wire-colors" role="group" aria-label="导线颜色">
+              <span>导线颜色</span>
+              <button class="wire-color" type="button" data-wire-color="red" aria-label="红线" aria-pressed="true"><span></span>红</button>
+              <button class="wire-color" type="button" data-wire-color="yellow" aria-label="黄线" aria-pressed="false"><span></span>黄</button>
+              <button class="wire-color" type="button" data-wire-color="blue" aria-label="蓝线" aria-pressed="false"><span></span>蓝</button>
+              <button class="wire-color" type="button" data-wire-color="green" aria-label="绿线" aria-pressed="false"><span></span>绿</button>
+              <button class="wire-color" type="button" data-wire-color="black" aria-label="黑线" aria-pressed="false"><span></span>黑</button>
+            </div>
             <div class="selection fine" id="selection" aria-live="polite">请选择起始端子。</div>
             <div class="actions">
               <button class="btn quiet" id="wire-undo" type="button">撤销上一步</button>
@@ -539,7 +562,9 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
           <button class="btn primary" type="button" id="capture">记录当前读数</button>
           <button class="btn" type="button" id="field-zero">标定 I<sub>f0</sub></button>
           <button class="btn quiet" type="button" id="remove-row">撤销末条</button>
+          <button class="btn" type="button" id="export-excel">下载 Excel</button>
           <button class="btn quiet" type="button" id="export">下载 CSV</button>
+          <button class="btn arcade-action" type="button" id="grid-generate" data-unlock-generator hidden>生成仿真数据</button>
           <button class="btn quiet" type="button" data-go="live">返回操作台</button>
         </div>
         <p class="notice data-message" id="data-feedback" aria-live="polite"></p>
@@ -576,6 +601,46 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </div>
 </main>
 
+<dialog id="lab-overview" aria-labelledby="lab-overview-title">
+  <div class="panel-head"><h2 id="lab-overview-title"></h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
+  <h3>实验原理</h3>
+  <p data-principle></p>
+  <h3>操作步骤</h3>
+  <ol></ol>
+  <h3>数据处理</h3>
+  <p data-analysis></p>
+</dialog>
+
+<dialog id="developer-card" class="developer-card" aria-labelledby="developer-signature">
+  <form class="developer-close" method="dialog"><button class="btn quiet" aria-label="关闭开发者面板">×</button></form>
+  <div class="developer-profile">
+    <button type="button" class="developer-avatar" id="developer-avatar-button" aria-label="开发者头像">
+      <img src="./assets/saguadoodle.jpg" alt="" width="96" height="96" loading="lazy">
+    </button>
+    <p class="developer-signature" id="developer-signature">Saguadoodle</p>
+    <div class="developer-links">
+      <a href="https://github.com/Saguadoodle" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="mailto:saguadoodle@gmail.com">saguadoodle@gmail.com</a>
+    </div>
+  </div>
+  <section id="arcade-controller" class="arcade-controller" aria-label="游戏手柄" hidden>
+    <div class="gamepad">
+      <div class="d-pad" aria-label="方向键" role="group">
+        <button type="button" data-game-key="ArrowUp" aria-label="上">↑</button>
+        <button type="button" data-game-key="ArrowLeft" aria-label="左">←</button>
+        <span aria-hidden="true"></span>
+        <button type="button" data-game-key="ArrowRight" aria-label="右">→</button>
+        <button type="button" data-game-key="ArrowDown" aria-label="下">↓</button>
+      </div>
+      <div class="action-pad" aria-label="动作键" role="group">
+        <button type="button" data-game-key="b">B</button>
+        <button type="button" data-game-key="a">A</button>
+      </div>
+    </div>
+    <p class="arcade-status" id="arcade-status" role="status"></p>
+  </section>
+</dialog>
+
 <dialog id="lab-csv-dialog" aria-labelledby="lab-csv-title">
   <div class="panel-head"><h2 id="lab-csv-title">实验数据 CSV</h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
   <label class="fine" for="lab-csv-text">可下载文件，也可长按选中下方数据并复制。</label>
@@ -590,7 +655,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     <li><strong>理想。</strong>采用标称参数，工况与采样时刻相同时，读数可重复。</li>
     <li><strong>拟实仿真。</strong>模拟转速微波动、负载变化后的过渡过程、电源及引线压降、绕组温升与电阻变化、仪表精度和量化。同步发电机空载还模拟剩磁和磁滞。</li>
   </ul>
-  <p class="fine">所有实验共用这个开关。记录表和 CSV 会标明每组读数的模式。参数为教学模型的估计值，具体设备的数据需做实测校准。</p>
+  <p class="fine">所有实验共用这个开关。记录表、Excel 和 CSV 会标明每组读数的模式与来源。参数为教学模型的估计值，具体设备的数据需做实测校准。</p>
 </dialog>
 
 <dialog id="unit-help-dialog" aria-labelledby="unit-help-title">
@@ -635,6 +700,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <script src="./machines.js"></script>
+<script src="./excel.js"></script>
+<script src="./lab-ui.js"></script>
 <script>
 globalThis.machineLabMode = { real: false };
 globalThis.downloadLabCsv = (() => {
@@ -673,6 +740,7 @@ globalThis.downloadLabCsv = (() => {
 
 const byId = id => document.getElementById(id);
 const machine = globalThis.MachineLab;
+const ui = globalThis.MachineLabUi;
 const rated = { voltage: 220, frequency: 50, speed: 1500, power: 200, current: 0.65 };
 const syncLimits = { voltage: 5, frequency: 0.15, angle: 12 };
 const reactance = 55;
@@ -686,15 +754,20 @@ const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2,
 const phaseOffsets = [0, -120, 120];
 const crossPhases = [0, 2, 1];
 const wireColors = {
-  a: '#efbc78', b: '#76ceb9', c: '#a2afff', neutral: '#afbfca',
-  dc: '#ed9b93', return: '#81b8df', field: '#beaff5'
+  red: '#f0646b', yellow: '#f2cb61', blue: '#5ba6ee', green: '#65cc8b', black: '#101114'
 };
+const terminalColors = { a: 'red', b: 'yellow', c: 'blue', neutral: 'black', dc: 'red', return: 'black', field: 'green' };
+let selectedWireColor = 'red';
 
 const terminalNames = new Map();
+const terminalTypes = new Map();
 function moduleSpec(code, title, rows) {
   for (const row of rows) {
     for (const terminal of row) {
-      if (terminal) terminalNames.set(terminal[0], code + ' ' + title + ' ' + terminal[1]);
+      if (terminal) {
+        terminalNames.set(terminal[0], code + ' ' + title + ' ' + terminal[1]);
+        terminalTypes.set(terminal[0], terminal[2]);
+      }
     }
   }
   return { code, title, rows };
@@ -967,7 +1040,7 @@ function pickJack(id) {
     const wires = bench.wires[circuit];
     const index = wires.findIndex(([a, b]) => (a === id && b === selectedTerminal) || (b === id && a === selectedTerminal));
     saveWires();
-    if (index < 0) wires.push([selectedTerminal, id]);
+    if (index < 0) wires.push([selectedTerminal, id, selectedWireColor]);
     else wires.splice(index, 1);
     wiresChanged(index < 0 ? '导线已接入。' : '导线已拔除。');
     return;
@@ -985,8 +1058,10 @@ function removeWire(index) {
 function loadWires(reversed) {
   if (!requireOffline()) return;
   saveWires();
-  for (const key of circuitKeys) bench.wires[key] = circuits[key].pairs.map(pair => [...pair]);
-  if (reversed) bench.wires.main = mainPairs(permutations[0], permutations[1]);
+  for (const key of circuitKeys) {
+    const pairs = key === 'main' && reversed ? mainPairs(permutations[0], permutations[1]) : circuits[key].pairs;
+    bench.wires[key] = pairs.map(([a, b]) => [a, b, terminalColors[terminalTypes.get(a)] ?? 'black']);
+  }
   switchCircuit('main');
   wiresChanged(reversed
     ? '排故接线已就绪。起动后观察三组灯的变化。'
@@ -1016,7 +1091,7 @@ function jackElement(terminal, position) {
   button.className = 'jack ' + position;
   button.type = 'button';
   button.dataset.terminal = id;
-  button.style.setProperty('--terminal', wireColors[color]);
+  button.style.setProperty('--terminal', wireColors[terminalColors[color]]);
   button.setAttribute('aria-label', terminalNames.get(id));
   button.title = terminalNames.get(id);
   const socket = document.createElement('span');
@@ -1092,7 +1167,7 @@ function updateWiring() {
   const wires = bench.wires[circuit];
   const spec = circuits[circuit];
   const result = wiring.groups[circuit];
-  const terminals = new Set(wires.flat());
+  const terminals = new Set(wires.flatMap(([a, b]) => [a, b]));
   const selected = byId('selection');
   if (selectedTerminal) {
     const name = document.createElement('strong');
@@ -1184,13 +1259,12 @@ function drawWires() {
     points.set(button.dataset.terminal, {
       x: rect.left - origin.left + rect.width / 2,
       y: rect.top - origin.top + rect.height / 2,
-      side: button.classList.contains('right') ? 1 : -1,
-      color: button.style.getPropertyValue('--terminal')
+      side: button.classList.contains('right') ? 1 : -1
     });
   });
   ctx.lineCap = 'round';
   const result = wiring.groups[circuit];
-  bench.wires[circuit].forEach(([a, b], index) => {
+  bench.wires[circuit].forEach(([a, b, color = 'black'], index) => {
     const start = points.get(a);
     const end = points.get(b);
     if (!start || !end) return;
@@ -1203,11 +1277,11 @@ function drawWires() {
       end.x + end.side * reach, end.y + slack, end.x, end.y);
     ctx.setLineDash([]);
     ctx.lineWidth = 5;
-    ctx.strokeStyle = '#0b1014c0';
+    ctx.strokeStyle = color === 'black' ? '#a1a2a8' : '#101114';
     ctx.stroke();
     ctx.setLineDash(bad ? [5, 4] : []);
     ctx.lineWidth = a === selectedTerminal || b === selectedTerminal ? 3 : 2;
-    ctx.strokeStyle = bad ? '#ff9e92' : start.color;
+    ctx.strokeStyle = bad ? '#ff9e92' : wireColors[color];
     ctx.stroke();
   });
 }
@@ -1586,7 +1660,7 @@ function renderControls() {
     '<div class="adjuster" data-id="' + spec.id + '">' +
       '<div class="adjuster-head"><label for="' + spec.id + '-number">' + spec.label + '</label><small class="mono">' + spec.module + '</small></div>' +
       '<div class="adjuster-line">' +
-        '<input type="range" id="' + spec.id + '-range" aria-label="' + spec.plain + '滑块" min="0" max="' + spec.max + '" step="' + spec.step + '">' +
+        ui.dial('<input type="range" id="' + spec.id + '-range" aria-label="' + spec.plain + '旋钮" min="0" max="' + spec.max + '" step="' + spec.step + '">') +
         '<button class="btn quiet" type="button" data-step="-1" aria-label="' + spec.plain + '减小">−</button>' +
         '<input type="number" inputmode="decimal" id="' + spec.id + '-number" min="0" max="' + spec.max + '" step="' + spec.step + '">' +
         '<button class="btn quiet" type="button" data-step="1" aria-label="' + spec.plain + '增大">+</button>' +
@@ -1599,7 +1673,9 @@ function renderControls() {
 function updateInputs(only) {
   for (const { id } of controls) {
     if (only && id !== only) continue;
-    byId(id + '-range').value = bench[id];
+    const slider = byId(id + '-range');
+    slider.value = bench[id];
+    ui.refreshDial(slider);
     byId(id + '-number').value = bench[id];
     const quickInput = byId('quick-' + id);
     if (quickInput) quickInput.value = bench[id];
@@ -1623,12 +1699,13 @@ function adjust(id, value) {
 }
 
 const columns = {
-  p: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'PⅠ (W)', 'PⅡ (W)', 'P₂ (W)', 'cosφ', '仿真模式'],
-  q: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'I<sub>f</sub> (A)', 'cosφ', '仿真模式']
+  p: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'PⅠ (W)', 'PⅡ (W)', 'P₂ (W)', 'cosφ', '仿真模式', '数据来源'],
+  q: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'I<sub>f</sub> (A)', 'cosφ', '仿真模式', '数据来源']
 };
 const maxRows = { p: 7, q: 10 };
 const halfPower = rated.power / 2;
 const currentRows = key => bench.rows[key].filter(row => row.real === globalThis.machineLabMode.real);
+const manualRows = key => currentRows(key).filter(row => row.source !== '自动生成仿真');
 
 function atHalfPower(r) {
   return Math.abs(r.p - halfPower) <= .025 * rated.power;
@@ -1650,9 +1727,9 @@ function renderSheet() {
   const active = sheet === 'p';
   const rows = bench.rows[sheet];
   setText('data-title', active ? '有功功率调节' : '恒有功下的励磁调节');
-  const count = currentRows(sheet).length;
-  const otherCount = rows.length - count;
-  setText('data-count', count + ' / ' + maxRows[sheet] + ' 组' + (otherCount ? ' · 另一模式 ' + otherCount + ' 组' : ''));
+  const count = manualRows(sheet).length;
+  const generated = currentRows(sheet).length - count;
+  setText('data-count', count + ' / ' + maxRows[sheet] + ' 组' + (generated ? ' · 自动 ' + generated + ' 组' : ''));
   setText('data-instruction', active
     ? '先使 I 接近零并标定 If₀，保持 If 不变，逐步增大 Rf1，从近零至额定电流采 6–7 组。'
     : '让 P₂ 接近 100 W。从过励侧额定电流出发，增大 Rf2，经过电流最低点，再到欠励侧额定电流，共采 9–10 组。');
@@ -1665,6 +1742,7 @@ function renderSheet() {
   byId('field-zero').hidden = !active;
   byId('remove-row').disabled = rows.length === 0;
   byId('export').disabled = rows.length === 0;
+  byId('export-excel').disabled = rows.length === 0;
   byId('capture').disabled = count >= maxRows[sheet];
   const head = document.createElement('tr');
   head.innerHTML = columns[sheet].map(title => '<th scope="col">' + title + '</th>').join('');
@@ -1688,7 +1766,7 @@ function rowCells(row, active) {
   const pf = row.pf === null ? '—' : readFixed(row.pf, 3);
   return [row.ia.toFixed(3), row.ib.toFixed(3), row.ic.toFixed(3), row.current.toFixed(3),
     ...(active ? [readFixed(row.wattA, 1), readFixed(row.wattC, 1), readFixed(row.p, 1)] : [readFixed(row.field, 3)]),
-    pf, row.real ? '拟实仿真' : '理想'];
+    pf, row.real ? '拟实仿真' : '理想', row.source ?? '手动仿真'];
 }
 
 function setFieldZero() {
@@ -1697,7 +1775,7 @@ function setFieldZero() {
   if (r.current > .035 || Math.abs(bench.mechanical - targetPower()) > 2.5) {
     return setNotice('data-feedback', '调 Rf1 和 Rf2，使定子电流稳定在 0.035 A 以内，再标定。', 'warn');
   }
-  if (currentRows('p').length) {
+  if (manualRows('p').length) {
     return setNotice('data-feedback', '表 6-1 已有数据，请保持已有 If₀。撤销旧数据后可重新标定。', 'warn');
   }
   bench.fieldZero[Number(r.real)] = r.field;
@@ -1705,7 +1783,7 @@ function setFieldZero() {
   updateDataLive(r);
 }
 
-function captureReading() {
+function captureReading(source = '手动仿真') {
   const r = readBench();
   const active = sheet === 'p';
   const rows = bench.rows[sheet];
@@ -1716,12 +1794,12 @@ function captureReading() {
   if (active && referenceField === null) return setNotice('data-feedback', '先用「标定 If₀」记录定子电流接近零时的励磁。', 'warn');
   if (active && Math.abs(r.field - referenceField) > .002) return setNotice('data-feedback', '请保持励磁电流 If 为已标定的 If₀。', 'warn');
   if (!active && !atHalfPower(r)) return setNotice('data-feedback', '把 P₂ 调到约 100 W（95–105 W），再改变 Rf2 采点。', 'warn');
-  const modeRows = currentRows(sheet);
+  const modeRows = manualRows(sheet);
   if (modeRows.some(row => active ? Math.abs(row.p - r.p) < 1 : Math.abs(row.field - r.field) < .0006)) {
     return setNotice('data-feedback', active ? '此功率点已记录，请换一个 Rf1 值。' : '此励磁点已记录，请换一个 Rf2 值。', 'warn');
   }
   if (modeRows.length >= maxRows[sheet]) return;
-  rows.push({ ...r, referenceField });
+  rows.push({ ...r, referenceField, source });
   renderSheet();
   updateDataLive(r);
   const number = modeRows.length + 1;
@@ -1861,20 +1939,187 @@ function drawChart(live) {
   ctx.restore();
 }
 
-function exportCsv() {
+function exportSheet(excel = false) {
   const rows = bench.rows[sheet];
   if (!rows.length) return;
   const active = sheet === 'p';
   const standardColumns = active
-    ? ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'PI (W)', 'PII (W)', 'P2 (W)', 'cosφ', '仿真模式', 'U (V)', 'If0 (A)']
-    : ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'If (A)', 'cosφ', '仿真模式', 'U (V)', 'n (r/min)', 'P2 (W)'];
+    ? ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'PI (W)', 'PII (W)', 'P2 (W)', 'cosφ', '仿真模式', '数据来源', 'U (V)', 'If0 (A)']
+    : ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'If (A)', 'cosφ', '仿真模式', '数据来源', 'U (V)', 'n (r/min)', 'P2 (W)'];
   const note = active ? ['实验六 表6-1', '有功调节'] : ['实验六 表6-2', 'V 形曲线', '目标有功 (W)', halfPower];
   const records = rows.map((row, index) => [
     index + 1, ...rowCells(row, active), row.grid.toFixed(1),
     ...(active ? [row.referenceField.toFixed(3)] : [row.speed.toFixed(1), row.p.toFixed(1)])
-  ].join(','));
-  const contents = [note.join(','), standardColumns.join(','), ...records].join('\r\n');
-  globalThis.downloadLabCsv(contents, active ? '并网实验_表6-1.csv' : '并网实验_表6-2.csv');
+  ]);
+  const filename = active ? '并网实验_表6-1' : '并网实验_表6-2';
+  if (excel) {
+    const numbers = records.map(record => record.map(value => value === '—'
+      ? null : (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value)));
+    globalThis.MachineLabExcel.save(filename, [{ name: active ? '表6-1 有功调节' : '表6-2 V形曲线', headers: standardColumns, rows: numbers }]);
+    return;
+  }
+  const contents = [note, standardColumns, ...records].map(row => row.join(',')).join('\r\n');
+  globalThis.downloadLabCsv(contents, filename + '.csv');
+}
+
+function gridSteady(seconds) {
+  const steps = Math.ceil(seconds / .05);
+  for (let i = 0; i < steps; i++) stepMachine(seconds / steps);
+}
+
+function gridStop() {
+  if (bench.d53) actions.d53();
+  if (bench.breaker) actions.open();
+  adjust('rst', maxStart);
+  if (bench.armature) actions.armature();
+  if (bench.mgField) actions.mgField();
+  if (bench.gsField) actions.gsField();
+  adjust('rf1', 0);
+  adjust('rf2', 225);
+  adjust('gridSet', 0);
+  if (bench.ac) actions.acOff();
+  if (bench.master) actions.master();
+  if (bench.speed >= 5) gridSteady(3);
+}
+
+function gridConnect() {
+  if (wiring.ready && readBench().sameSequence) return;
+  if (!wiredOff()) gridStop();
+  loadWires(false);
+}
+
+function gridStart() {
+  gridConnect();
+  if (bench.breaker) return;
+  if (!bench.master || !bench.ac) adjust('gridSet', 0);
+  if (!bench.master) actions.master();
+  if (!bench.ac) actions.acOn();
+  adjust('gridSet', rated.voltage);
+  if (!bench.mgField) actions.mgField();
+  if (!bench.armature) {
+    adjust('rst', maxStart);
+    adjust('rf1', 0);
+    actions.armature();
+  }
+  if (!bench.gsField) actions.gsField();
+  adjust('rst', 0);
+  adjust('rf1', 0);
+  gridSteady(2);
+}
+
+function matchGridVoltage(r) {
+  if (r.field > 0 && r.trueGrid > 0) adjust('rf2', bench.rf2 + 24 / r.field * (r.trueVoltage / r.trueGrid - 1));
+}
+
+function gridSync() {
+  gridStart();
+  if (bench.breaker) return true;
+  if (!bench.d53) actions.d53();
+  for (let i = 0; i < 420; i++) {
+    const r = stepMachine(.06);
+    if (Math.abs(r.trueVoltage - r.trueGrid) > 2) matchGridVoltage(r);
+    if (!syncProblem(readBench())) {
+      actions.close();
+      return bench.breaker;
+    }
+  }
+  return false;
+}
+
+function gridSetField(target) {
+  const r = readBench();
+  if (r.field > 0) adjust('rf2', bench.rf2 + 24 / target - 24 / r.field);
+}
+
+function gridSetPower(power) {
+  // With Rst at zero, targetPower increases by 0.8 W per ohm of Rf1.
+  adjust('rf1', (power + 5) / .8);
+  gridSteady(1.25);
+}
+
+function gridAssistReading(key) {
+  if (manualRows(key).length >= maxRows[key]) return;
+  const refIndex = Number(globalThis.machineLabMode.real);
+  if (key === 'p' && bench.fieldZero[refIndex] === null) {
+    gridSetPower(0);
+    gridSetField(ratedField * readBench().trueGrid / rated.voltage);
+    setFieldZero();
+  }
+  const previous = manualRows(key);
+  if (key === 'p') {
+    const reference = bench.fieldZero[refIndex];
+    if (reference === null) return;
+    gridSetField(reference);
+    const power = [27, 55, 87, 120, 153, 185, 214].find(value => previous.every(point => Math.abs(point.p - value) > 6));
+    if (power === undefined) return;
+    gridSetPower(power);
+    gridSetField(reference);
+  } else {
+    gridSetPower(halfPower);
+    const factor = [1.18, 1.12, 1.06, 1, .94, .88, .79, 1.22, .84, .75].find(value =>
+      previous.every(point => Math.abs(point.field - ratedField * value) > .002));
+    if (factor === undefined) return;
+    gridSetField(ratedField * factor);
+  }
+  captureReading('步骤辅助仿真');
+}
+
+function skipGridStep(step) {
+  let message;
+  if (step === 'stop') {
+    gridStop();
+    setView('live');
+    message = '已解列、停机并将电源旋钮归零。';
+  } else if (step === 'connect') {
+    gridConnect();
+    setView('wire');
+    message = '已检查或补齐示范接线。';
+  } else if (step === 'power') {
+    gridStart();
+    setView('live');
+    message = '已按起动顺序建立运行工况。';
+  } else if (!gridSync()) {
+    setView('live');
+    return setNotice('grid-assisted', '辅助操作尚未进入合闸窗口。请查看整步表。', 'warn');
+  } else if (step === 'sync') {
+    setView('live');
+    message = '已在同期窗口内合上 S₁。';
+  } else {
+    switchSheet(step);
+    setView('record');
+    const before = bench.rows[step].length;
+    gridAssistReading(step);
+    message = bench.rows[step].length > before ? '已建立工况并记录一组辅助仿真数据。' : '已切换到数据记录，请查看表格提示。';
+  }
+  setNotice('grid-assisted', message, 'ok');
+}
+
+function generateGridRows() {
+  const real = globalThis.machineLabMode.real;
+  const active = sheet === 'p';
+  const random = () => 2 * Math.random() - 1;
+  const seed = Math.PI * (1 + random());
+  const setpoints = active ? [0, 36, 73, 109, 147, 183, 222] : [1.22, 1.17, 1.11, 1.05, 1, .95, .9, .85, .80, .76];
+  const referenceField = ratedField * (1 + .004 * random());
+  const rows = setpoints.map((value, index) => {
+    const env = machine.environment(real, 8 * index + 3, real ? 4 + 2 * index : 0, seed, rated.speed);
+    const grid = rated.voltage * (1 + env.voltageDrift);
+    const field = active ? referenceField : referenceField * (value + .009 * random());
+    const mechanical = active ? Math.max(0, value + 5 * random()) : halfPower + 2.1 * random();
+    const terminal = machine.drivenGenerator({
+      e: rated.voltage * field / ratedField, u: grid, x: reactance,
+      r: real ? machine.generator.resistance * env.copper + .16 : 0, mechanical
+    });
+    const meter = machine.threePhase({ u: grid, i: terminal.current, p: terminal.p, q: terminal.q }, env);
+    return {
+      ...meter, grid: meter.u, current: meter.i, speed: machine.tachometer(rated.speed + env.rpmRipple, env),
+      field: machine.sensed(field, env, 10, 5), real, referenceField, source: '自动生成仿真'
+    };
+  }).filter(row => row.current <= rated.current + .005);
+  bench.rows[sheet] = bench.rows[sheet].filter(row => row.source !== '自动生成仿真' || row.real !== real).concat(rows);
+  renderSheet();
+  updateDataLive(readBench());
+  setNotice('data-feedback', '已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新本模式的自动数据。', 'ok');
 }
 
 function setView(key, focus = false) {
@@ -1986,7 +2231,7 @@ byId('reset-open').addEventListener('click', () => {
 byId('reset-dialog').addEventListener('close', event => {
   if (event.currentTarget.returnValue === 'reset') resetBench();
 });
-byId('capture').addEventListener('click', captureReading);
+byId('capture').addEventListener('click', () => captureReading());
 byId('field-zero').addEventListener('click', setFieldZero);
 byId('remove-row').addEventListener('click', () => {
   if (!bench.rows[sheet].length) return;
@@ -1995,7 +2240,19 @@ byId('remove-row').addEventListener('click', () => {
   updateDataLive(readBench());
   setNotice('data-feedback', '已撤销末条记录。');
 });
-byId('export').addEventListener('click', exportCsv);
+byId('wire-colors').addEventListener('click', event => {
+  const button = event.target.closest('[data-wire-color]');
+  if (!button) return;
+  selectedWireColor = button.dataset.wireColor;
+  for (const option of byId('wire-colors').querySelectorAll('button')) {
+    option.setAttribute('aria-pressed', String(button === option));
+  }
+});
+
+byId('export').addEventListener('click', () => exportSheet());
+byId('export-excel').addEventListener('click', () => exportSheet(true));
+byId('grid-generate').addEventListener('click', generateGridRows);
+ui.steps(byId('grid-steps'), true, skipGridStep);
 
 byId('controls').addEventListener('input', event => {
   const input = event.target;
@@ -2050,6 +2307,8 @@ requestAnimationFrame(animate);
 </script>
 <script src="./experiment-settings.js"></script>
 <script src="./experiment-session.js"></script>
+<script src="./lab-assist.js"></script>
 <script src="./workbench.js"></script>
+<script src="./arcade.js"></script>
 </body>
 </html>

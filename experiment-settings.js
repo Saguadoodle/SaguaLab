@@ -94,7 +94,7 @@
           meters: [n, ifield, i, u],
           table: [n, ifield, ...phaseCurrents, u],
           plot: [ifield, i],
-          instruction: '励磁归零后起动，稳住 1500 r/min。缓升励磁使 Iₖ 接近 0.78 A，然后逐次降低励磁并记录。',
+          instruction: '励磁归零后起动，稳住 1500 r/min。缓升励磁使 Iₖ 接近额定电流的 1.1 倍（约 0.72 A），然后逐次降低励磁并记录。',
           point: 'Iₖ=f(I_f)。拟实模式下的端电压来自短接引线及电流表内阻。'
         },
         inductive: {

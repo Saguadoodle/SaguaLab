@@ -3,6 +3,8 @@
 
   const { labs } = globalThis.MachineLabSettings;
   const machine = globalThis.MachineLab;
+  const ui = globalThis.MachineLabUi;
+  const assist = globalThis.MachineLabAssist;
   const byId = id => document.getElementById(id);
   const text = (id, value) => {
     const element = byId(id);
@@ -106,6 +108,7 @@
       return node;
     }));
     byId('unit-knobs').innerHTML = spec.controls.map(control => controlHTML(control, session.controls[control.key])).join('');
+    byId('unit-knobs').querySelectorAll('input[type=range]').forEach(ui.refreshDial);
     byId('unit-meters').innerHTML = spec.meters.map(field =>
       '<div class="readout"><div class="label">' + field.name + '</div><output data-meter="' + field.key +
       '">—</output><span class="unit">' + field.unit + '</span></div>').join('');
@@ -139,7 +142,7 @@
     }
     const bounds = ' min="' + control.min + '" max="' + control.max + '" step="' + control.step + '" value="' + value + '"';
     return '<div class="unit-knob">' + label +
-      '<input type="range" aria-label="' + control.name + '滑杆" data-slider="' + control.key + '"' + bounds + '>' +
+      ui.dial('<input type="range" aria-label="' + control.name + '旋钮" data-slider="' + control.key + '"' + bounds + '>') +
       '<input type="number" inputmode="decimal" id="' + id + '" data-knob="' + control.key + '"' + bounds + '>' +
       '<span class="fine">' + control.unit + '</span></div>';
   }
@@ -148,7 +151,10 @@
     const number = byId('unit-value-' + key);
     if (number) number.value = session.controls[key];
     const slider = byId('unit-knobs').querySelector('[data-slider="' + key + '"]');
-    if (slider) slider.value = session.controls[key];
+    if (slider) {
+      slider.value = session.controls[key];
+      ui.refreshDial(slider);
+    }
   }
 
   function renderLive() {
@@ -205,16 +211,16 @@
     const allRows = session.station.rows;
     const rows = allRows.map((row, index) => {
       const tr = document.createElement('tr');
-      const values = [index + 1, ...fields.map(field => valueText(row[field.key], field)), modeName(row.real)];
+      const values = [index + 1, ...fields.map(field => valueText(row[field.key], field)), modeName(row.real), row.source ?? assist.manualSource];
       values.forEach((value, position) => {
         const cell = document.createElement('td');
         cell.textContent = value;
-        if (position === values.length - 1) cell.className = 'unit-mode-cell';
+        if (position >= values.length - 2) cell.className = 'unit-mode-cell';
         tr.append(cell);
       });
       return tr;
     });
-    const heads = ['序号', ...fields.map(fullLabel), '仿真模式'].map(label => {
+    const heads = ['序号', ...fields.map(fullLabel), '仿真模式', '数据来源'].map(label => {
       const th = document.createElement('th');
       th.scope = 'col';
       th.textContent = label;
@@ -226,6 +232,7 @@
     text('unit-count', allRows.length ? rows.length + ' 组' : '暂无记录');
     byId('unit-undo').disabled = !!session.collection || allRows.length === 0;
     byId('unit-export').disabled = allRows.length === 0;
+    byId('unit-excel').disabled = allRows.length === 0;
     const summary = session.summary();
     text('unit-summary', summary);
     byId('unit-summary').hidden = !summary;
@@ -339,16 +346,27 @@
     drawPlot(canvas, [{ color: '#84dec8', points }], '', '', true);
   }
 
-  function exportRows(session) {
+  function exportRows(session, excel = false) {
     const columns = session.spec.table;
     const rows = session.station.rows;
     if (rows.length === 0) return;
-    const headers = ['序号', ...columns.map(fullLabel), '仿真模式'];
-    const list = rows.map((row, index) => [index + 1, ...columns.map(field => valueText(row[field.key], field, '')), modeName(row.real)]);
+    const headers = ['序号', ...columns.map(fullLabel), '仿真模式', '数据来源'];
+    const list = rows.map((row, index) => [
+      index + 1,
+      ...columns.map(field => typeof row[field.key] === 'number'
+        ? machine.rounded(row[field.key], field.places) : valueText(row[field.key], field, '')),
+      modeName(row.real),
+      row.source ?? assist.manualSource
+    ]);
+    const filename = '实验' + active + '_' + session.spec.label.replaceAll('/', '与') + '_仿真';
+    if (excel) {
+      globalThis.MachineLabExcel.save(filename, [{ name: '实验数据', headers, rows: list }]);
+      return;
+    }
     const csv = [headers, ...list].map(row =>
       row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(',')
     ).join('\r\n');
-    globalThis.downloadLabCsv(csv, '实验' + active + '_' + session.spec.label.replaceAll('/', '与') + '_仿真.csv');
+    globalThis.downloadLabCsv(csv, filename + '.csv');
   }
 
   function activateButton(id, action) {
@@ -401,6 +419,26 @@
     renderLive();
   });
   byId('unit-export').addEventListener('click', () => exportRows(currentSession()));
+  byId('unit-excel').addEventListener('click', () => exportRows(currentSession(), true));
+  byId('overview-open').addEventListener('click', () => ui.overview(active));
+  ui.steps(byId('unit-steps'), false, step => {
+    const session = currentSession();
+    assist.skip(session, step);
+    for (const key of Object.keys(session.controls)) syncKnob(key, session);
+    renderLive();
+  });
+  byId('unit-generate').addEventListener('click', () => {
+    const session = currentSession();
+    const rows = assist.generate(session);
+    if (rows.length) {
+      session.station.rows = session.station.rows.filter(row => row.source !== assist.generatedSource || row.real !== session.real);
+      session.station.rows.push(...rows);
+      session.notify('已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新本模式的自动数据。', 'ok');
+    } else {
+      session.notify('本次未得到可记录的演示工况，可以再试一次。', 'warn');
+    }
+    renderLive();
+  });
   byId('unit-help-open').addEventListener('click', () => byId('unit-help-dialog').showModal());
   byId('unit-reset-open').addEventListener('click', () => {
     const dialog = byId('unit-reset-dialog');

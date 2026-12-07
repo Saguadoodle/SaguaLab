@@ -114,7 +114,7 @@
 
     controlValues() {
       if (this.lab !== 8 || !['noLoad', 'locked'].includes(this.test)) return this.controls;
-      const measuredR = this.stations.dc.rows.filter(row => row.real === this.real).map(row => row.r20);
+      const measuredR = this.stations.dc.rows.filter(row => row.real === this.real && row.source !== '自动生成仿真').map(row => row.r20);
       return { ...this.controls, r1: measuredR.length ? mean(measuredR) : undefined };
     }
 
@@ -138,7 +138,7 @@
         return '将负载调到 0.65 A，并增加励磁到端电压可测。';
       }
       if (extTests.has(test)) {
-        const first = this.station.rows.find(row => row.real === this.real);
+        const first = this.station.rows.find(row => row.real === this.real && row.source !== '自动生成仿真');
         if (!first && (!near(reading.u, 220, 4) || !near(reading.i, 0.65, 0.016))) {
           return '先调到 U≈220 V、I≈0.65 A，记录固定励磁的起点。';
         }
@@ -163,18 +163,18 @@
       return '';
     }
 
-    capture() {
+    capture(source = '手动仿真') {
       if (this.collection) return false;
       const r = this.read();
       const stop = this.guard(r);
       if (stop) return this.notify(stop, 'warn');
       if (this.test === 'slip') {
-        this.collection = { duration: 1.08 * 15 / Math.abs(r.n - 1500), elapsed: 0, low: r, high: r };
+        this.collection = { duration: 1.08 * 15 / Math.abs(r.n - 1500), elapsed: 0, low: r, high: r, source };
         this.notify('正在测量一个电流包络周期，保留同一时刻的电压和电流。');
         return true;
       }
       if (this.test === 'strobe') {
-        this.collection = { duration: 5, elapsed: 0, marks: 0 };
+        this.collection = { duration: 5, elapsed: 0, marks: 0, source };
         this.notify('正在统计标记在 5 秒内的后移次数。');
         return true;
       }
@@ -187,11 +187,11 @@
         row.joint = r.induced > 0.1 * r.u ? '首尾相接' : '同名端相接';
       }
       if (extTests.has(this.test)) row.settingField = this.controls.field;
-      return this.store(row);
+      return this.store(row, source);
     }
 
-    store(row) {
-      this.station.rows.push({ ...row, real: this.real });
+    store(row, source) {
+      this.station.rows.push({ ...row, real: this.real, source });
       this.notify('已记录第 ' + this.station.rows.length + ' 组。', 'ok');
       return true;
     }
@@ -254,10 +254,10 @@
         this.store({
           n: r.n, uMax: c.low.u, iMin: c.low.i, xd: c.low.u / (machine.root3 * c.low.i),
           uMin: c.high.u, iMax: c.high.i, xq: c.high.u / (machine.root3 * c.high.i)
-        });
+        }, c.source);
       } else {
         const marks = Math.floor(c.marks);
-        this.store({ ...r, duration: c.duration, marks, strobeSlip: 100 * 60 * (marks / 4) / (1500 * c.duration) });
+        this.store({ ...r, duration: c.duration, marks, strobeSlip: 100 * 60 * (marks / 4) / (1500 * c.duration) }, c.source);
       }
     }
 
@@ -303,7 +303,7 @@
       }
       if (this.test === 'locked' && rows.length) {
         const atRated = rows.reduce((a, b) => Math.abs(a.i - 0.5) <= Math.abs(b.i - 0.5) ? a : b);
-        const dc = this.stations.dc.rows.some(row => row.real === this.real);
+        const dc = this.stations.dc.rows.some(row => row.real === this.real && row.source !== '自动生成仿真');
         return '最接近额定电流的一组　R′₂≈' + measured(atRated.r2, 2) + ' Ω　X₁≈X′₂≈' + measured(atRated.xk / 2, 2) +
           ' Ω。R₁取' + (dc ? '本台直流试验' : '模型标称') + '值并按温度折算。';
       }

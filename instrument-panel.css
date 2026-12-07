@@ -1,0 +1,180 @@
+/* Graphite instrument panels and rotary controls. */
+:root {
+  --bg: #151619;
+  --panel: #222428;
+  --panel-deep: #1b1d20;
+  --line: #3b3d42;
+  --text: #eeeff0;
+  --muted: #b4b8bf;
+  --accent: #f7b982;
+  --mint: #b8e6c4;
+  --red: #ff8f94;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", Consolas, ui-monospace, monospace;
+}
+body { background: #151619; }
+.workbench-top { background: #1b1c20; border-bottom: 1px solid #41434a; }
+.workbench-top .top-core { min-height: 64px; }
+.brand { letter-spacing: .035em; }
+.mark { color: #b8e6c4; background: #272a2a; border-color: #4d5953; border-radius: 8px; }
+h1 { letter-spacing: -.045em; }
+.eyebrow { color: #f3ba89; letter-spacing: .09em; }
+.lab-nav { gap: 9px; }
+.lab-link { background: #202226; border-radius: 9px; }
+.lab-link:hover { background: #292c30; border-color: #6c7078; }
+.lab-link[aria-current="page"] { background: #343139; border-color: #88685a; }
+.lab-link[aria-current="page"] span, .lab-link[aria-current="page"] strong { color: #ffd5b0; }
+.tab[aria-selected="true"] { color: #ffbe89; border-color: #ffbe89; }
+.subtab[aria-selected="true"], .unit-tabs .btn[aria-pressed="true"] { background: #362e2b; color: #ffcea8; border-color: #896a56; }
+.panel { background: var(--panel); border-color: #3b3d42; border-radius: 12px; }
+.btn { background: #303238; border: 1px solid #50535b; border-radius: 7px; }
+.btn:hover:not(:disabled) { background: #3f4249; border-color: #6d717a; }
+.btn.primary, .btn.primary:hover:not(:disabled) { color: #201612; background: #f4b783; border-color: #f5bd8c; }
+.btn.primary:hover:not(:disabled) { background: #ffd4af; }
+.btn.red { background: #3b272c; border-color: #674049; }
+.btn[aria-pressed="true"], .model-switch .btn[aria-checked="true"] {
+  color: #c3f0cf;
+  background: #2b3932;
+  border-color: #547862;
+}
+.state { background: #292a2d; border-color: #505259; }
+.state[data-tone="ok"] { background: #25352d; }
+.state[data-tone="active"] { background: #352b27; }
+.wire-board { background: radial-gradient(#66697170 .72px, transparent .72px) 0 0 / 15px 15px, #26282c; }
+.wire-scroll { background: #27292d; border-color: #484b51; }
+.module { background: #303236; border-color: #575a61; box-shadow: none; }
+.module-title { color: #e7e7e9; background: #3c3e44; border-color: #55585f; }
+.jack:hover, .jack[aria-pressed="true"] { background: #4a4d54; }
+.socket { box-shadow: 0 0 0 2px #68696f, inset 0 1px 3px #101114; background: #17181a; }
+.jack.connected .socket { box-shadow: 0 0 0 2px #9c9da1, inset 0 0 0 2px #292a2c; }
+.wire-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0 0 10px; }
+.wire-colors > span { color: var(--muted); font-size: .875rem; }
+.wire-color {
+  display: inline-flex; gap: 5px; align-items: center; color: var(--text);
+  background: #292b2e; border: 1px solid #4d5057; border-radius: 6px;
+  min-height: 30px; padding: 2px 8px; font-size: .82rem;
+}
+.wire-color[aria-pressed="true"] { border-color: #ecebee; background: #40434a; }
+.wire-color span { width: .6rem; height: .6rem; border: 1px solid #e8e6e88a; border-radius: 100%; background: var(--swatch); }
+[data-wire-color="red"] { --swatch: #f0646b; }
+[data-wire-color="yellow"] { --swatch: #f2cb61; }
+[data-wire-color="blue"] { --swatch: #5ba6ee; }
+[data-wire-color="green"] { --swatch: #65cc8b; }
+[data-wire-color="black"] { --swatch: #101114; }
+.unit-circuit { background: #1b1d20; border-color: #42454a; }
+.unit-circuit span { background: #2c2e33; border-color: #52545b; }
+.unit-circuit[data-state="energized"] span { border-color: #71977a; }
+.unit-panel .guidance { color: #c9cbd0; }
+.unit-readings { border-color: #41444a; background: #41444a; }
+.unit-readings .readout, .readouts .readout { background: #191c1e; }
+.unit-readings .readout output, .readouts output { color: #b8e6c4; font-weight: 600; }
+.unit-readings .label, .readouts .label { color: #c5c9c9; }
+.unit-select, .unit-knob input[type="number"], .adjuster-line input[type="number"] {
+  color: #d4f1da; background: #202326; border-color: #565a60; font-family: var(--mono);
+}
+.table-scroll { border-color: #494c52; }
+th { color: #eaebed; background: #383b41; }
+td { color: #c2e5cb; }
+th, td { border-bottom-color: #41444a; }
+tbody tr:nth-child(even) { background: #292b2f; }
+.d53, .dial, .lamp-cell, .adjuster { border-color: #414349; }
+.lamp-cell, .dial { background: #232527; }
+.log-panel, .control-panel, .data-panel, .chart-panel, .sync-panel { border-color: #3b3d42; }
+.guided { margin: 0 0 13px; padding: 10px 14px; }
+.guided > summary { display: list-item; font-size: .94rem; }
+.guided > .fine { margin-top: 6px; }
+.guided > .notice:not(:empty) { margin-top: 8px; }
+.step-rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); list-style: none; padding: 0; gap: 7px; margin: 9px 0 0; }
+.step-rail li {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; align-content: start;
+  padding: 8px; background: #1e2023; outline: 1px solid #41444a; border-radius: 6px;
+}
+.step-rail strong { font-size: .88rem; }
+.step-rail .btn { min-height: 30px; width: max-content; font-size: .81rem; padding: 3px 7px; }
+.unit-knob {
+  grid-template-columns: minmax(105px, 1fr) 76px 5.25rem minmax(34px, .7fr);
+  padding: 3px 0; border-bottom: 1px solid #393b40;
+}
+.unit-knob:last-child { border-bottom: 0; }
+.rotary {
+  position: relative; isolation: isolate; width: 67px; height: 67px; justify-self: center;
+  border-radius: 100%; touch-action: none; cursor: grab;
+  --rotation: -135deg;
+}
+.rotary:active { cursor: grabbing; }
+.rotary:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.rotary input[type="range"] {
+  position: absolute; inset: 0; z-index: 3; opacity: 0; width: 100%; height: 100%;
+  margin: 0; min-width: 0; touch-action: none; cursor: inherit;
+}
+.rotary:has(input:disabled) { opacity: .5; cursor: default; }
+.rotary-scale {
+  position: absolute; inset: 0; border-radius: inherit;
+  background: repeating-conic-gradient(from -136deg, #aaadb5 0deg 1.8deg, transparent 1.8deg 15deg);
+  mask: radial-gradient(circle, transparent 57%, #000 58%, #000 70%, transparent 71%);
+}
+.rotary-scale::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from -135deg, transparent 0deg 270deg, #222428 270deg 360deg);
+}
+.rotary-knob {
+  position: absolute; inset: 8px; border-radius: inherit;
+  background: linear-gradient(145deg, #666970, #40434a 48%, #282a30);
+  border: 1px solid #777a83;
+  box-shadow: inset 0 0 0 4px #2b2e3480, 0 2px 4px #0c0d10;
+  transform: rotate(var(--rotation));
+}
+.rotary-knob::before {
+  content: ""; position: absolute; top: 6px; left: calc(50% - 1px); width: 2px; height: 9px;
+  border-radius: 1px; background: #f9c494;
+}
+.adjuster-line:has(.rotary) { grid-template-columns: minmax(68px, 1fr) 29px 63px 29px minmax(21px, auto); }
+.adjuster-line:has(.rotary) .rotary { width: 61px; height: 61px; justify-self: start; }
+.adjuster-line:has(.rotary) .rotary-knob { inset: 7px; }
+.adjuster:has(.rotary) .adjuster-endpoints { max-width: 68px; font-family: var(--mono); }
+dialog { color: var(--text); background: #272a2f; border-color: #595d66; }
+dialog::backdrop { background: #0e1013c7; }
+#lab-overview h3 { color: #f1c4a0; margin: 14px 0 4px; font-size: .95rem; }
+#lab-overview p, #lab-overview li { color: #e0e1e5; font-size: .96rem; }
+.developer-card { position: relative; width: min(470px, calc(100% - 26px)); padding: 24px 25px 20px; }
+.developer-close { display: flex; justify-content: end; position: absolute; top: 10px; right: 12px; }
+.developer-close .btn { min-width: 35px; font-size: 1.15rem; }
+.developer-profile { display: grid; justify-items: center; gap: 7px; padding: 7px 0; }
+.developer-avatar { border: 1px solid #74757b; border-radius: 50%; background: #191a1b; padding: 5px; line-height: 0; }
+.developer-avatar img { border-radius: 50%; object-fit: cover; }
+.developer-signature {
+  color: #f5cfaf; font: 600 clamp(2.45rem, 11vw, 3.9rem)/1.13 "Snell Roundhand", "Brush Script MT", "Apple Chancery", cursive;
+  letter-spacing: -.02em; transform: rotate(-6deg);
+}
+.developer-links { display: flex; flex-wrap: wrap; gap: 6px 15px; justify-content: center; margin: 8px 0 2px; }
+.developer-links a { color: #c4ddd7; font-size: .9rem; text-underline-offset: .16em; }
+.arcade-controller { margin-top: 14px; border-top: 1px solid #53545c; padding-top: 14px; }
+.gamepad {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  border: 1px solid #74767e; border-radius: 34px; padding: 14px 18px; background: #393b43;
+}
+.d-pad { display: grid; grid-template: repeat(3, 29px) / repeat(3, 30px); }
+.d-pad [data-game-key="ArrowUp"] { grid-area: 1 / 2; }
+.d-pad [data-game-key="ArrowLeft"] { grid-area: 2 / 1; }
+.d-pad [data-game-key="ArrowRight"] { grid-area: 2 / 3; }
+.d-pad [data-game-key="ArrowDown"] { grid-area: 3 / 2; }
+.d-pad span { grid-area: 2 / 2; background: #24262b; }
+.d-pad button { border: 1px solid #54565c; border-radius: 4px; background: #282a2f; color: #dbdddf; padding: 0; }
+.action-pad { display: flex; gap: 8px; transform: rotate(-13deg); }
+.action-pad button { width: 39px; height: 39px; border-radius: 50%; border: 1px solid #d79683; background: #8b4d47; color: #fff3e9; font: 600 1rem var(--mono); }
+.gamepad button:hover { filter: brightness(1.2); }
+.arcade-status { color: #b8e6c4; font-family: var(--mono); text-align: center; min-height: 1.7em; }
+.arcade-action { color: #bce8ca; border-color: #5a856b; background: #283b30; }
+@media (max-width: 520px) {
+  .workbench-top .top-core { min-height: 54px; flex-wrap: wrap; }
+  .workbench-top .top-actions { margin-left: 0; }
+  .unit-knob { grid-template-columns: minmax(75px, 1fr) 52px 4.2rem 2.45rem; }
+  .rotary { width: 51px; height: 51px; }
+  .rotary-knob { inset: 6px; }
+  .adjuster-line:has(.rotary) { grid-template-columns: minmax(54px, 1fr) 26px 52px 26px auto; }
+  .adjuster-line:has(.rotary) .rotary { width: 48px; height: 48px; }
+  .adjuster-line:has(.rotary) .rotary-knob { inset: 5px; }
+  .step-rail { grid-template-columns: repeat(auto-fit, minmax(101px, 1fr)); }
+  .developer-card { padding-inline: 16px; }
+  .gamepad { padding-inline: 12px; }
+}
