@@ -1,0 +1,315 @@
+(() => {
+  'use strict';
+
+  const machine = globalThis.MachineLab;
+  const { labs, windingNames } = globalThis.MachineLabSettings;
+  const shaftTests = new Set(['open', 'short', 'inductive', 'external1', 'external08', 'regulate', 'slip', 'negative', 'zero', 'noLoad', 'load', 'strobe']);
+  const sourceLimits = { short: 0.84, negative: 0.38, zero: 0.74, static: 0.22, locked: 0.65, noLoad: 0.7, load: 0.7, strobe: 0.7 };
+  const measured = (value, digits = 1) => value.toFixed(digits);
+  const near = (value, target, tolerance) => Math.abs(value - target) <= tolerance;
+  const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+  const extTests = new Set(['external1', 'external08']);
+
+  class ExperimentSession {
+    constructor(lab, seed) {
+      this.lab = lab;
+      this.seed = seed;
+      this.real = false;
+      this.test = labs[lab].first;
+      this.dynamics = machine.initialDynamics();
+      this.stations = Object.fromEntries(Object.entries(labs[lab].tests).map(([key, spec]) => [
+        key,
+        { controls: Object.fromEntries(spec.controls.map(control => [control.key, control.initial])), rows: [], connected: false }
+      ]));
+      this.feedback = '';
+      this.tone = '';
+      this.collection = null;
+      this.trace = [];
+      this.revision = 0;
+      this.lastSpeedRate = 0;
+    }
+
+    get spec() { return labs[this.lab].tests[this.test]; }
+    get station() { return this.stations[this.test]; }
+    get controls() { return this.station.controls; }
+
+    notify(message, tone = '') {
+      this.feedback = message;
+      this.tone = tone;
+      this.revision++;
+      return false;
+    }
+
+    setMode(real) {
+      if (real === this.real) return;
+      this.real = real;
+      this.dynamics.settling = 0.85;
+      this.trace = [];
+      if (this.collection) this.cancelCapture('仿真模式已切换，请在新模式下重新采样。');
+      this.revision++;
+    }
+
+    choose(test) {
+      if (test === this.test || !this.stations[test]) return;
+      const { time, heat, n, energized } = this.dynamics;
+      this.dynamics = { ...machine.initialDynamics(), time, heat, n };
+      this.test = test;
+      this.trace = [];
+      this.collection = null;
+      this.lastSpeedRate = 0;
+      this.notify(energized ? '已切换试验回路，前一回路已断电。' : '');
+    }
+
+    control(key, raw) {
+      const spec = this.spec.controls.find(item => item.key === key);
+      if (!spec || !Number.isFinite(raw)) return false;
+      if (spec.options && (this.dynamics.energized || this.dynamics.n > 5)) {
+        return this.notify('请先断电并等转子停稳，再切换接线。', 'warn');
+      }
+      const value = spec.options
+        ? machine.limit(Math.round(raw), 0, spec.options.length - 1)
+        : machine.rounded(machine.limit(spec.min + Math.round((raw - spec.min) / spec.step) * spec.step, spec.min, spec.max), 5);
+      if (this.controls[key] === value) return true;
+      this.controls[key] = value;
+      this.dynamics.settling = 0.7;
+      if (this.collection) this.cancelCapture('工况已改变，请等待读数稳定后重新采样。');
+      return true;
+    }
+
+    wire() {
+      if (this.dynamics.energized || this.dynamics.n > 5) return this.notify('请先断电并等转子停稳，再操作回路。', 'warn');
+      this.station.connected = !this.station.connected;
+      this.notify(this.station.connected ? '回路已接入，可以上电。' : '回路已断开。', this.station.connected ? 'ok' : '');
+      return true;
+    }
+
+    power() {
+      if (this.dynamics.energized) {
+        this.dynamics.energized = false;
+        this.dynamics.overTime = 0;
+        this.cancelCapture(shaftTests.has(this.test) ? '电源已断开，机组正在减速。' : '电源已断开。', 'ok');
+        return true;
+      }
+      if (!this.station.connected) return this.notify('先接入本项试验的回路。', 'warn');
+      if (this.dynamics.n > 5) return this.notify('转子仍在减速，请等它停稳。', 'warn');
+      if (['voltage', 'field', 'dc', 'load'].some(key => (this.controls[key] ?? 0) > 0)) {
+        return this.notify('上电前请将调压、励磁、直流注入和负载中可用的旋钮归零。', 'warn');
+      }
+      this.dynamics.energized = true;
+      this.dynamics.overTime = 0;
+      this.dynamics.settling = shaftTests.has(this.test) ? 2.3 : 0.5;
+      this.trace = [];
+      this.notify('已上电。按当前试验条件缓慢调节旋钮。', 'ok');
+      return true;
+    }
+
+    zeroControls() {
+      if (this.dynamics.energized) return this.notify('请先断电，再将旋钮归零。', 'warn');
+      for (const key of ['voltage', 'field', 'dc', 'load']) {
+        if (key in this.controls) this.control(key, 0);
+      }
+      this.notify('试验电源和负载旋钮已归零。');
+      return true;
+    }
+
+    controlValues() {
+      if (this.lab !== 8 || !['noLoad', 'locked'].includes(this.test)) return this.controls;
+      const measuredR = this.stations.dc.rows.filter(row => row.real === this.real).map(row => row.r20);
+      return { ...this.controls, r1: measuredR.length ? mean(measuredR) : undefined };
+    }
+
+    read() {
+      return machine.reading(this.lab, this.test, this.controlValues(), this.dynamics, this.real, this.seed);
+    }
+
+    guard(reading) {
+      const { test, controls: c, dynamics: d } = this;
+      if (!d.energized) return '接入回路并上电后再记录。';
+      if (d.settling > 0.04 || (shaftTests.has(test) && this.lastSpeedRate > 3)) return '等待转速和读数基本稳定。';
+      if (test === 'dc') return reading.idc >= 0.01 ? '' : '将小电流调到 0.010 A 以上再测量。';
+      if (test === 'polarity') return reading.u >= 79.5 && reading.u <= 101 ? '' : '将单相电压调至 80–100 V。';
+      if (test === 'slip') {
+        const speedDifference = Math.abs(reading.n - 1500);
+        if (speedDifference < 1.8 || speedDifference > 12.5) return '转速要接近 1500 r/min 且留有转差，可设为 1495 r/min。';
+        return c.voltage >= 11 && c.voltage <= 33 ? '' : '将低压调到 11–33 V。';
+      }
+      if (this.lab !== 8 && shaftTests.has(test) && !near(reading.n, 1500, 8)) return '将原动机调至约 1500 r/min。';
+      if (test === 'inductive' && (!near(reading.i, 0.65, 0.015) || reading.u < 3)) {
+        return '将负载调到 0.65 A，并增加励磁到端电压可测。';
+      }
+      if (extTests.has(test)) {
+        const first = this.station.rows.find(row => row.real === this.real);
+        if (!first && (!near(reading.u, 220, 4) || !near(reading.i, 0.65, 0.016))) {
+          return '先调到 U≈220 V、I≈0.65 A，记录固定励磁的起点。';
+        }
+        if (first && !near(first.settingField, c.field, 0.0011)) {
+          return '把励磁设定恢复为 ' + first.settingField.toFixed(3) + ' A，再记录外特性。';
+        }
+      }
+      if (test === 'regulate' && !near(reading.u, 220, 3)) return '调励磁，使机端电压恢复到 220 V（±3 V）。';
+      if (test === 'negative' && (reading.i < 0.19 || reading.i > 0.27)) return '将三相电流调到约 0.20–0.26 A。';
+      if (test === 'zero' && !near(reading.i, 0.65, 0.06)) return '将零序串联电流调到约 0.65 A。';
+      if (test === 'static') {
+        if (reading.i < 0.06 || reading.i > 0.20) return '调节交流电压，使电流接近 0.13 A。';
+        if (Math.min(c.rotor, Math.abs(c.rotor - 45), 90 - c.rotor) > 3) {
+          return '细调转子，找到 d 轴（约 0°/90°）或 q 轴（约 45°）再记录。';
+        }
+      }
+      if (test === 'locked' && (reading.i < 0.14 || reading.i > 0.62)) return '将堵转电流调到 0.15–0.60 A，再读数。';
+      if (test === 'noLoad' && (reading.n < 1420 || reading.u < 48)) return '当前空载电压较低。提高电压使电机稳定旋转。';
+      if ((test === 'strobe' || test === 'load') && (!near(reading.u, 220, 4) || reading.n < 1260)) {
+        return '将机端电压稳在 220 V 附近，确保电机处于运行状态。';
+      }
+      return '';
+    }
+
+    capture() {
+      if (this.collection) return false;
+      const r = this.read();
+      const stop = this.guard(r);
+      if (stop) return this.notify(stop, 'warn');
+      if (this.test === 'slip') {
+        this.collection = { duration: 1.08 * 15 / Math.abs(r.n - 1500), elapsed: 0, low: r, high: r };
+        this.notify('正在测量一个电流包络周期，保留同一时刻的电压和电流。');
+        return true;
+      }
+      if (this.test === 'strobe') {
+        this.collection = { duration: 5, elapsed: 0, marks: 0 };
+        this.notify('正在统计标记在 5 秒内的后移次数。');
+        return true;
+      }
+
+      const row = { ...r };
+      if (this.test === 'dc') row.pair = windingNames[this.controls.pair];
+      if (this.test === 'static') row.axis = near(this.controls.rotor, 45, 3) ? 'q 轴' : 'd 轴';
+      if (this.test === 'polarity') {
+        row.phaseSet = this.spec.controls[0].options[this.controls.pair] + ' · ' + this.spec.controls[1].options[this.controls.reversed];
+        row.joint = r.induced > 0.1 * r.u ? '首尾相接' : '同名端相接';
+      }
+      if (extTests.has(this.test)) row.settingField = this.controls.field;
+      return this.store(row);
+    }
+
+    store(row) {
+      this.station.rows.push({ ...row, real: this.real });
+      this.notify('已记录第 ' + this.station.rows.length + ' 组。', 'ok');
+      return true;
+    }
+
+    cancelCapture(message, tone = 'warn') {
+      this.collection = null;
+      this.notify(message, tone);
+    }
+
+    undo() {
+      if (this.collection || this.station.rows.length === 0) return;
+      this.station.rows.pop();
+      this.notify('已撤销最后一条记录。');
+    }
+
+    protection(r, dt) {
+      const d = this.dynamics;
+      if (!d.energized || d.settling > 0) return;
+      const limit = sourceLimits[this.test];
+      d.overTime = limit && r.i > limit ? d.overTime + dt : 0;
+      if (d.overTime > 1.3) {
+        d.energized = false;
+        d.overTime = 0;
+        this.cancelCapture('模拟过流跳闸。将电源和负载旋钮归零后再上电。', 'error');
+      }
+    }
+
+    advance(dt) {
+      const d = this.dynamics;
+      const previousSpeed = d.n;
+      machine.advance(this.lab, this.test, this.controlValues(), d, this.real, this.seed, dt);
+      this.lastSpeedRate = Math.abs(d.n - previousSpeed) / Math.max(dt, 0.001);
+      if (!d.energized) return;
+      const r = this.read();
+      this.protection(r, dt);
+
+      if (this.test === 'slip' && d.energized) {
+        const last = this.trace.at(-1);
+        if (!last || d.time - last.time >= 0.06) this.trace.push({ time: d.time, i: r.i });
+        if (this.trace.length > 120) this.trace.shift();
+      }
+      const c = this.collection;
+      if (!c) return;
+      const elapsed = Math.min(dt, c.duration - c.elapsed);
+      c.elapsed += elapsed;
+      if (this.test === 'slip') {
+        if (r.i < c.low.i || (r.i === c.low.i && r.u > c.low.u)) c.low = r;
+        if (r.i > c.high.i || (r.i === c.high.i && r.u < c.high.u)) c.high = r;
+      } else {
+        const rotation = machine.environment(this.real, d.time, d.heat, this.seed, d.n).rpmRipple;
+        c.marks += 4 * Math.max(0, 1500 - d.n - rotation) / 60 * elapsed;
+      }
+      if (c.elapsed + 1e-8 < c.duration) return;
+      this.collection = null;
+      if (this.test === 'slip') {
+        if (c.low.i <= 0 || c.high.i - c.low.i < 0.006) {
+          this.notify('峰谷区别过小，请细调转速和电压后再采样。', 'warn');
+          return;
+        }
+        this.store({
+          n: r.n, uMax: c.low.u, iMin: c.low.i, xd: c.low.u / (machine.root3 * c.low.i),
+          uMin: c.high.u, iMax: c.high.i, xq: c.high.u / (machine.root3 * c.high.i)
+        });
+      } else {
+        const marks = Math.floor(c.marks);
+        this.store({ ...r, duration: c.duration, marks, strobeSlip: 100 * 60 * (marks / 4) / (1500 * c.duration) });
+      }
+    }
+
+    summary() {
+      const rows = this.station.rows.filter(row => row.real === this.real);
+      if (this.test === 'dc' && rows.length) {
+        return windingNames.map(name => {
+          const samples = rows.filter(row => row.pair === name).map(row => row.r20);
+          return name + ' ' + (samples.length ? measured(mean(samples), 3) + ' Ω' : '—');
+        }).join('　') + '（20 °C 相电阻均值）';
+      }
+      if (this.lab === 5 && (this.test === 'open' || this.test === 'short')) {
+        const open = this.stations.open.rows.filter(row => row.real === this.real).sort((a, b) => a.u - b.u);
+        const low = open.filter(row => row.u <= 220).at(-1);
+        const high = open.find(row => row.u >= 220);
+        const short = this.stations.short.rows.filter(row => row.real === this.real);
+        const fit = machine.linearFit(short.map(row => [row.ifield, row.i]));
+        if (low && high && fit?.slope > 0) {
+          const ratedField = low.u === high.u ? low.ifield : low.ifield + (high.ifield - low.ifield) * (220 - low.u) / (high.u - low.u);
+          const current = fit.slope * ratedField + fit.intercept;
+          if (current > 0) return '额定电压对应 I_f≈' + measured(ratedField, 3) + ' A。线性外推短路电流，估算每相同步阻抗约 ' + measured(220 / (machine.root3 * current), 1) + ' Ω。';
+        }
+      }
+      if (this.test === 'slip' && rows.length) {
+        return '当前模式均值　X_d ' + measured(mean(rows.map(row => row.xd)), 2) + ' Ω　X_q ' +
+          measured(mean(rows.map(row => row.xq)), 2) + ' Ω';
+      }
+      if (this.test === 'static' && rows.length) {
+        return ['d', 'q'].map(axis => {
+          const points = rows.filter(row => row.axis === axis + ' 轴');
+          return 'X″_' + axis + ' ' + (points.length ? measured(mean(points.map(row => row.x)), 2) + ' Ω' : '—');
+        }).join('　');
+      }
+      if (this.test === 'noLoad') {
+        const fitRows = rows.filter(row => row.u >= 90 && row.u <= 220);
+        const distinct = new Set(fitRows.map(row => Math.round(row.u)));
+        if (distinct.size >= 3 && Math.max(...distinct) - Math.min(...distinct) >= 35) {
+          const fit = machine.linearFit(fitRows.map(row => [row.uSquared, row.residualLoss]));
+          if (fit && fit.slope > 0 && fit.intercept >= 0) {
+            return '中低压段外推　机械损耗≈' + measured(fit.intercept) + ' W　220 V 铁耗≈' + measured(fit.slope * 220 ** 2) + ' W';
+          }
+        }
+      }
+      if (this.test === 'locked' && rows.length) {
+        const atRated = rows.reduce((a, b) => Math.abs(a.i - 0.5) <= Math.abs(b.i - 0.5) ? a : b);
+        const dc = this.stations.dc.rows.some(row => row.real === this.real);
+        return '最接近额定电流的一组　R′₂≈' + measured(atRated.r2, 2) + ' Ω　X₁≈X′₂≈' + measured(atRated.xk / 2, 2) +
+          ' Ω。R₁取' + (dc ? '本台直流试验' : '模型标称') + '值并按温度折算。';
+      }
+      return '';
+    }
+  }
+
+  globalThis.MachineExperimentSession = ExperimentSession;
+})();
