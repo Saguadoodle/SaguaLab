@@ -10,11 +10,12 @@
     const element = byId(id);
     if (element.textContent !== value) element.textContent = value;
   };
-  const modeName = real => real ? '拟实仿真' : '理想';
   const sessionSeed = Math.random() * 2 * Math.PI;
   const createSession = id => new globalThis.MachineExperimentSession(id, sessionSeed + id);
   const sessions = new Map([5, 7, 8].map(id => [id, createSession(id)]));
-  const mode = globalThis.machineLabMode;
+  const simulation = globalThis.machineLabSimulation;
+  const realismControl = byId('simulation-realism');
+  const storageKey = 'machine-lab-simulation';
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let active = 0;
   let renderRevision = -1;
@@ -23,26 +24,24 @@
   let beforeFrame = performance.now();
   let beforeRender = 0;
 
-  function savedMode() {
+  function savedRealism() {
     try {
-      return localStorage.getItem('machine-lab-simulation') === 'real';
+      const saved = localStorage.getItem(storageKey);
+      return saved === 'real' ? 50 : Math.round(machine.limit(Number(saved) || 0, 0, 100));
     } catch {
-      return false;
+      return 0;
     }
   }
 
-  function setMode(real) {
-    mode.real = real;
-    for (const session of sessions.values()) session.setMode(real);
-    byId('simulation-toggle').setAttribute('aria-checked', String(real));
-    text('simulation-label', real ? '拟实仿真开' : '拟实仿真关');
-    text('simulation-description', real ? '拟实仿真已开启' : '当前使用理想模型');
-    try {
-      localStorage.setItem('machine-lab-simulation', real ? 'real' : 'ideal');
-    } catch {
-      // The selector also works in browsers with storage disabled.
-    }
-    window.dispatchEvent(new Event('lab-simulation-change'));
+  function setRealism(realism) {
+    simulation.realism = realism;
+    for (const session of sessions.values()) session.setRealism(realism);
+    realismControl.value = realism;
+    const label = realism + '%';
+    realismControl.setAttribute('aria-valuetext', realism === 0 ? '0%，理想模型' : label);
+    text('simulation-value', label);
+    text('simulation-description', '当前拟真程度 ' + label);
+    window.dispatchEvent(new Event('lab-realism-change'));
     if (active !== 6 && active) renderLive();
   }
 
@@ -173,7 +172,7 @@
     byId('unit-circuit').dataset.state = energized ? 'energized' : connected ? 'connected' : 'off';
     byId('unit-state').dataset.tone = energized ? 'ok' : connected ? 'active' : '';
     text('unit-state', energized ? '运行中' : moving ? '减速中' : connected ? '回路已接入' : '回路断开');
-    text('unit-thermal', session.real ? '绕组 ' + r.temperature.toFixed(1) + ' °C · 拟实仪表' : '理想仪表');
+    text('unit-thermal', session.realism ? '绕组 ' + r.temperature.toFixed(1) + ' °C' : '理想仪表');
     text('unit-wire', connected ? '断开回路' : '接入回路');
     byId('unit-wire').disabled = energized || moving;
     text('unit-power', energized ? '断电停机' : '上电');
@@ -211,7 +210,7 @@
     const allRows = session.station.rows;
     const rows = allRows.map((row, index) => {
       const tr = document.createElement('tr');
-      const values = [index + 1, ...fields.map(field => valueText(row[field.key], field)), modeName(row.real), row.source ?? assist.manualSource];
+      const values = [index + 1, ...fields.map(field => valueText(row[field.key], field)), row.realism + '%', row.source ?? assist.manualSource];
       values.forEach((value, position) => {
         const cell = document.createElement('td');
         cell.textContent = value;
@@ -220,7 +219,7 @@
       });
       return tr;
     });
-    const heads = ['序号', ...fields.map(fullLabel), '仿真模式', '数据来源'].map(label => {
+    const heads = ['序号', ...fields.map(fullLabel), '拟真程度', '数据来源'].map(label => {
       const th = document.createElement('th');
       th.scope = 'col';
       th.textContent = label;
@@ -325,16 +324,27 @@
   function drawSeries(session) {
     const [x, ...series] = session.spec.plot;
     const y = series[yIndex];
-    const groups = [false, true].map(real => ({
-      color: real ? '#efbc78' : '#84dec8',
-      points: session.station.rows.filter(row => row.real === real && Number.isFinite(row[x.key]) && Number.isFinite(row[y.key]))
+    const rows = session.station.rows;
+    const levels = [...new Set(rows.map(row => row.realism))].sort((a, b) => a - b);
+    const colors = ['#efbc78', '#a6b7e0', '#e2a7b6', '#b9cc8f'];
+    const groups = levels.map((realism, index) => ({
+      realism,
+      color: realism === 0 ? '#84dec8' : colors[index % colors.length],
+      points: rows.filter(row => row.realism === realism && Number.isFinite(row[x.key]) && Number.isFinite(row[y.key]))
         .map(row => [row[x.key], row[y.key]]).sort((a, b) => a[0] - b[0])
-    }));
-    const empty = groups.every(group => group.points.length === 0);
+    })).filter(group => group.points.length);
+    const empty = groups.length === 0;
     const canvas = byId('unit-plot');
     canvas.hidden = empty;
     byId('unit-plot-empty').hidden = !empty;
-    byId('unit-legend').hidden = empty;
+    const legend = byId('unit-legend');
+    legend.hidden = empty;
+    legend.replaceChildren(...groups.map(({ realism, color }) => {
+      const item = document.createElement('span');
+      item.textContent = realism === 0 ? '0% 理想' : realism + '%';
+      item.style.setProperty('--key', color);
+      return item;
+    }));
     canvas.setAttribute('aria-label', fullLabel(y) + ' 随 ' + fullLabel(x) + ' 变化。数据见本页实验记录表。');
     if (!empty) drawPlot(canvas, groups, fullLabel(x), fullLabel(y));
   }
@@ -350,12 +360,12 @@
     const columns = session.spec.table;
     const rows = session.station.rows;
     if (rows.length === 0) return;
-    const headers = ['序号', ...columns.map(fullLabel), '仿真模式', '数据来源'];
+    const headers = ['序号', ...columns.map(fullLabel), '拟真程度', '数据来源'];
     const list = rows.map((row, index) => [
       index + 1,
       ...columns.map(field => typeof row[field.key] === 'number'
         ? machine.rounded(row[field.key], field.places) : valueText(row[field.key], field, '')),
-      modeName(row.real),
+      row.realism + '%',
       row.source ?? assist.manualSource
     ]);
     const filename = '实验' + active + '_' + session.spec.label.replaceAll('/', '与') + '_仿真';
@@ -378,7 +388,14 @@
     });
   }
 
-  byId('simulation-toggle').addEventListener('click', () => setMode(!mode.real));
+  realismControl.addEventListener('input', () => setRealism(realismControl.valueAsNumber));
+  realismControl.addEventListener('change', () => {
+    try {
+      localStorage.setItem(storageKey, realismControl.value);
+    } catch {
+      // The slider also works in browsers with storage disabled.
+    }
+  });
   byId('simulation-info').addEventListener('click', () => byId('model-dialog').showModal());
   byId('unit-tabs').addEventListener('click', event => {
     const button = event.target.closest('[data-unit-test]');
@@ -432,9 +449,9 @@
     const session = currentSession();
     const rows = assist.generate(session);
     if (rows.length) {
-      session.station.rows = session.station.rows.filter(row => row.source !== assist.generatedSource || row.real !== session.real);
+      session.station.rows = session.station.rows.filter(row => row.source !== assist.generatedSource || row.realism !== session.realism);
       session.station.rows.push(...rows);
-      session.notify('已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新本模式的自动数据。', 'ok');
+      session.notify('已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新当前拟真程度的自动数据。', 'ok');
     } else {
       session.notify('本次未得到可记录的演示工况，可以再试一次。', 'warn');
     }
@@ -450,7 +467,7 @@
   byId('unit-reset-dialog').addEventListener('close', event => {
     if (event.currentTarget.returnValue !== 'reset' || !currentSession()) return;
     const session = createSession(active);
-    session.setMode(mode.real);
+    session.setRealism(simulation.realism);
     sessions.set(active, session);
     renderStation();
   });
@@ -488,7 +505,7 @@
     requestAnimationFrame(animate);
   }
 
-  setMode(savedMode());
+  setRealism(savedRealism());
   navigate();
   requestAnimationFrame(animate);
 })();

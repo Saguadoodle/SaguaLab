@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  const { generator } = globalThis.MachineLab;
+  const generatorRating = `虚拟 GS · Y 接 · ${generator.voltage} V · ${generator.current.toFixed(2)} A · ${generator.speed} r/min`;
+  const workingCurrent = generator.workingCurrent.toFixed(2);
   const f = (key, name, unit, places = 1) => ({ key, name, unit, places });
   const knob = (key, name, unit, min, max, step, initial = 0) => ({ key, name, unit, min, max, step, initial });
   const choice = (key, name, options) => ({ key, name, options, initial: 0 });
@@ -38,7 +41,7 @@
   const powerColumns = [wa, wc, p, pf];
   const drive = knob('n', '原动机转速设定', 'r/min', 1420, 1560, 1, 1500);
   const fieldKnob = (max) => knob('field', '励磁设定 I_f', 'A', 0, max, 0.001);
-  const genLoad = knob('load', '负载电流设定', 'A', 0, 0.67, 0.005);
+  const genLoad = knob('load', '负载电流设定', 'A', 0, generator.workingCurrent, 0.005);
   const variac = (max, step = 1) => knob('voltage', '调压器给定', 'V', 0, max, step);
   const motorLoad = knob('load', '测功机负载设定', 'N·m', 0, 1.09, 0.005);
   const windingNames = ['A–X', 'B–Y', 'C–Z'];
@@ -51,8 +54,8 @@
       meters: [udc, idc, r, temperature],
       table: [pair, udc, idc, r, temperature, r20],
       plot: [idc, r20],
-      instruction: '停机后选一相绕组，接入伏安法回路。用小电流测三组，再换相。拟实模式下可观察热态测值及其 20 °C 折算值。',
-      point: 'R = U/I，使用单相绕组端电压。拟实模式下等待绕组接近环境温度可测冷态值。'
+      instruction: '停机后选一相绕组，接入伏安法回路。用小电流测三组，再换相。提高拟真程度可观察热态测值及其 20 °C 折算值。',
+      point: 'R = U/I，使用单相绕组端电压。等绕组接近环境温度后可测冷态值。'
     };
   }
 
@@ -64,8 +67,8 @@
       meters: [n, ifield, u, i, p, pf],
       table: [n, ifield, ...phaseVoltages, ...phaseCurrents, ...powerColumns],
       plot: [i, u],
-      instruction: '先调到 U≈220 V、I≈0.65 A 并记录作为起点。随后固定励磁设定，保持转速与负载功率因数，逐步减载至空载。',
-      point: '外特性 U=f(I)。同一仿真模式的第一条记录固定该曲线的励磁设定。'
+      instruction: `先调到 U≈${generator.voltage} V、I≈${workingCurrent} A 并记录作为起点。随后固定励磁设定，保持转速与负载功率因数，逐步减载至空载。`,
+      point: '外特性 U=f(I)。当前拟真程度的首条手动或辅助记录固定该曲线的励磁设定。'
     };
   }
 
@@ -73,7 +76,7 @@
     5: {
       name: '三相同步发电机的运行特性',
       description: '单机带载。调节励磁与负载，测绘空载、短路及负载下的特性。',
-      rating: '虚拟 GS · Y 接 · 220 V · 0.65 A · 1500 r/min',
+      rating: generatorRating,
       first: 'open',
       tests: {
         dc: dc(0.12),
@@ -85,17 +88,17 @@
           table: [n, ifield, ...phaseVoltages],
           plot: [ifield, u],
           instruction: '起动原动机并稳在 1500 r/min。增加励磁至 U₀≈286 V，再单向减励磁到零。靠近 220 V 时多取几点。',
-          point: 'U₀=f(I_f)，I=0。拟实模式包含剩磁电压和升、降励磁的磁滞差。'
+          point: 'U₀=f(I_f)，I=0。提高拟真程度可观察剩磁电压以及升、降励磁的磁滞差。'
         },
         short: {
           label: '三相短路',
           circuit: ['直流原动机', '同步发电机 GS · Y', '三相端子短接', '三相电流表串联'],
-          controls: [drive, fieldKnob(0.075)],
+          controls: [drive, fieldKnob(0.051)],
           meters: [n, ifield, i, u],
           table: [n, ifield, ...phaseCurrents, u],
           plot: [ifield, i],
-          instruction: '励磁归零后起动，稳住 1500 r/min。缓升励磁使 Iₖ 接近额定电流的 1.1 倍（约 0.72 A），然后逐次降低励磁并记录。',
-          point: 'Iₖ=f(I_f)。拟实模式下的端电压来自短接引线及电流表内阻。'
+          instruction: `励磁归零后起动，稳住 1500 r/min。短路试验中缓升励磁使 Iₖ 接近额定电流的 1.1 倍（${(generator.current * 1.1).toFixed(3)} A），然后逐次降低励磁并记录。`,
+          point: 'Iₖ=f(I_f)。随着拟真程度增大，短接引线及电流表内阻产生可测的压降。'
         },
         inductive: {
           label: '纯电感负载',
@@ -104,8 +107,8 @@
           meters: [n, ifield, u, i, p, pf],
           table: [n, ifield, ...phaseVoltages, ...phaseCurrents, ...powerColumns],
           plot: [ifield, u],
-          instruction: '保持 n≈1500 r/min、I≈0.65 A，变化励磁并记录端电压。虚拟感性负载可直接调节电流设定。',
-          point: '在 I 恒定、cosφ≈0 条件下测 U=f(I_f)。拟实模式计入负载线圈电阻。'
+          instruction: `保持 n≈1500 r/min、I≈${workingCurrent} A，变化励磁并记录端电压。虚拟感性负载可直接调节电流设定。`,
+          point: '在 I 恒定、cosφ≈0 条件下测 U=f(I_f)。提高拟真程度会计入负载线圈电阻。'
         },
         external1: external('1.0', '三相电阻负载'),
         external08: external('0.8', '三相阻感负载'),
@@ -124,7 +127,7 @@
     7: {
       name: '三相同步电机参数的测定',
       description: '用低压试验测量直轴、交轴、负序、零序和超瞬变参数。',
-      rating: '虚拟 GS · Y 接 · 220 V · 0.65 A · 1500 r/min',
+      rating: generatorRating,
       first: 'slip',
       tests: {
         slip: {
@@ -140,21 +143,21 @@
         negative: {
           label: '负序 R₂ / X₂',
           circuit: ['三相低压电源', '定子 Y 接 · 反相序', 'MG 额定转速拖动', '励磁绕组短接'],
-          controls: [variac(20, 0.1), drive],
+          controls: [variac(14, 0.1), drive],
           meters: [u, i, n, p, r2, x],
           table: [n, u, ...phaseCurrents, wa, wc, p, r2, x],
           plot: [i, x, r2],
-          instruction: '将定子磁场接为与转子反向，励磁绕组短接。原动机稳在 1500 r/min 后升压，让 I≈0.20–0.26 A。',
+          instruction: '将定子磁场接为与转子反向，励磁绕组短接。原动机稳在 1500 r/min 后升压，让 I≈0.14–0.18 A。',
           point: 'R₂=P/(3I²)，X₂=√[(U/(√3I))²−R₂²]。P 为两瓦特表代数和。'
         },
         zero: {
           label: '零序 X₀',
           circuit: ['单相低压电源', '三相绕组首尾同向串联', 'MG 额定转速拖动', '励磁绕组短接'],
-          controls: [variac(34, 0.1), drive],
+          controls: [variac(20.2, 0.1), drive],
           meters: [u1, i1, p1, n, x],
           table: [n, u1, i1, p1, x],
           plot: [i1, x],
-          instruction: '首尾同向串联三相绕组。起动原动机并稳速，接通低压单相电源，将串联电流调到约 0.65 A。',
+          instruction: `首尾同向串联三相绕组。起动原动机并稳速，接通低压单相电源，将串联电流调到约 ${workingCurrent} A。`,
           point: '每相 Z₀=U/(3I)，每相 R₀=P/(3I²)，再由阻抗和电阻计算 X₀。'
         },
         static: {
@@ -164,7 +167,7 @@
           meters: [u1, i1, p1, field, rotor, x],
           table: [axis, rotor, u1, i1, p1, field, x],
           plot: [rotor, x],
-          instruction: '使定子电流约为额定值的 20%。转动静止转子，找定子及励磁电流最大的位置记录 d 轴，转过约 45°机械角再找最小位置记录 q 轴。',
+          instruction: '使定子电流约为额定值的 20%（0.09 A）。转动静止转子，找定子及励磁电流最大的位置记录 d 轴，转过约 45°机械角再找最小位置记录 q 轴。',
           point: '本台配置阻尼绕组，测超瞬变电抗。两相串联，故每相 Z=U/(2I)、R=P/(2I²)。'
         }
       }

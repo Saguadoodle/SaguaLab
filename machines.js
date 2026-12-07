@@ -5,7 +5,10 @@
   const revolution = 2 * Math.PI;
   const nominalSpeed = 1500;
   const nominalVoltage = 220;
-  const generator = { current: 0.65, resistance: 2.4, xd: 108, xq: 72, x2: 28, r2: 4.9, x0: 15, xdd: 24, xqq: 34 };
+  const generator = Object.freeze({
+    voltage: nominalVoltage, current: 0.45, workingCurrent: 0.44, speed: nominalSpeed, frequency: 50,
+    resistance: 2.4, xd: 108, xq: 72, x2: 28, r2: 4.9, x0: 15, xdd: 24, xqq: 34
+  });
   // The induction circuit uses a Y equivalent for the 220 V delta-connected motor.
   const motor = { current: 0.5, power: 100, r1: 13.2, r2: 18.2, x1: 23, x2: 19 };
 
@@ -22,31 +25,34 @@
     return target + (value - target) * Math.exp(-seconds / lag);
   }
 
-  function environment(real, time, heat, seed, speed = nominalSpeed) {
+  function environment(realism, time, heat, seed, speed = nominalSpeed) {
+    // The previous on/off model corresponds to 50%. Increase its effects by up to 60%.
+    const variation = realism <= 50 ? realism / 50 : 1 + 0.6 * (realism - 50) / 50;
     const rotation = revolution * Math.abs(speed) / 60 * time;
+    const temperatureRise = heat * variation;
     return {
-      real,
-      temperature: real ? 20 + heat : 20,
-      copper: real ? 1 + 0.00393 * heat : 1,
-      lineR: real ? 0.72 + 0.06 * Math.sin(seed) : 0,
-      voltageDrift: real ? 0.0015 * Math.sin(time * 1.1 + seed) + 0.001 * Math.sin(time * 0.27) : 0,
-      rpmRipple: real ? (0.43 * Math.sin(time * 3.4 + seed) + 0.18 * Math.sin(rotation + seed)) * limit(Math.abs(speed) / nominalSpeed, 0, 1.2) : 0,
-      torqueRipple: real ? 0.005 * Math.sin(time * 4.8 + seed) + 0.003 * Math.sin(rotation * 0.9) : 0,
+      variation,
+      temperature: 20 + temperatureRise,
+      copper: 1 + 0.00393 * temperatureRise,
+      lineR: variation * (0.72 + 0.06 * Math.sin(seed)),
+      voltageDrift: variation * (0.0015 * Math.sin(time * 1.1 + seed) + 0.001 * Math.sin(time * 0.27)),
+      rpmRipple: variation * (0.43 * Math.sin(time * 3.4 + seed) + 0.18 * Math.sin(rotation + seed)) * limit(Math.abs(speed) / nominalSpeed, 0, 1.2),
+      torqueRipple: variation * (0.005 * Math.sin(time * 4.8 + seed) + 0.003 * Math.sin(rotation * 0.9)),
       time,
       seed
     };
   }
 
   function sensed(value, env, channel, digits) {
-    if (!env.real || value === 0) return rounded(value, digits);
+    if (!env.variation || value === 0) return rounded(value, digits);
     const bias = 0.0023 * Math.sin(env.seed + channel * 2.39);
     const drift = 0.0011 * Math.sin(env.time * 2.6 + channel);
-    return rounded(value * (1 + bias + drift), digits);
+    return rounded(value * (1 + env.variation * (bias + drift)), digits);
   }
 
   function tachometer(value, env) {
     if (value === 0) return 0;
-    const error = env.real ? 0.27 * Math.sin(env.seed + 2.1) + 0.16 * Math.sin(env.time * 2.9) : 0;
+    const error = env.variation * (0.27 * Math.sin(env.seed + 2.1) + 0.16 * Math.sin(env.time * 2.9));
     return rounded(Math.max(0, value + error), 1);
   }
 
@@ -63,7 +69,7 @@
 
   function threePhase(data, env, direction = 1) {
     const { u, i, p = 0, q = 0 } = data;
-    const imbalance = env.real ? 0.004 * Math.sin(env.time * 1.7 + env.seed) : 0;
+    const imbalance = env.variation * 0.004 * Math.sin(env.time * 1.7 + env.seed);
     const uab = sensed(u * (1 + imbalance * 0.52), env, 1, 1);
     const ubc = sensed(u * (1 - imbalance * 0.33), env, 12, 1);
     const uca = sensed(u * (1 - imbalance * 0.19), env, 13, 1);
@@ -97,9 +103,9 @@
   function coldResistance(machine, controls, dynamic, env) {
     const i = dynamic.energized ? controls.dc : 0;
     const phaseR = machine === 5 ? generator.resistance : 3 * motor.r1;
-    const mismatch = env.real ? [0.004, -0.006, 0.002][controls.pair] : 0;
+    const mismatch = env.variation * [0.004, -0.006, 0.002][controls.pair];
     const resistance = phaseR * env.copper * (1 + mismatch);
-    const voltage = sensed(i * (resistance + (env.real ? 0.11 : 0)), env, 8, 3);
+    const voltage = sensed(i * (resistance + env.variation * 0.11), env, 8, 3);
     const current = sensed(i, env, 5, 3);
     const r = current > 0 ? voltage / current : null;
     return { udc: voltage, idc: current, r, r20: r === null ? null : r / env.copper, i: current, temperature: env.temperature };
@@ -107,8 +113,8 @@
 
   function openCircuitEMF(field, speed, env, direction) {
     const base = 2040 * field / (1 + (field / 0.205) ** 2) ** 0.54;
-    const residual = env.real ? 3.1 + 0.8 * Math.sin(env.seed) : 0;
-    const hysteresis = env.real ? -direction * 2.3 * Math.sin(Math.PI * limit(field / 0.31, 0, 1)) : 0;
+    const residual = env.variation * (3.1 + 0.8 * Math.sin(env.seed));
+    const hysteresis = -env.variation * direction * 2.3 * Math.sin(Math.PI * limit(field / 0.31, 0, 1));
     return (base + residual + hysteresis) * speed / nominalSpeed;
   }
 
@@ -116,7 +122,7 @@
     const n = Math.max(0, dynamic.n + env.rpmRipple);
     const ifield = dynamic.energized ? dynamic.field / (1 + 0.45 * (env.copper - 1)) : 0;
     const emf = openCircuitEMF(ifield, n, env, test === 'open' ? dynamic.fieldDirection : 0);
-    const r = env.real ? generator.resistance * env.copper + 0.16 : 0;
+    const r = env.variation * (generator.resistance * env.copper + 0.16);
     const loadX = 64 * n / nominalSpeed;
     let u = emf;
     let i = 0;
@@ -124,8 +130,8 @@
     let q = 0;
 
     if (test === 'short') {
-      const shuntR = env.real ? 0.29 : 0;
-      const internalVoltage = (2040 * ifield + (env.real ? 1.5 : 0)) * n / nominalSpeed;
+      const shuntR = env.variation * 0.29;
+      const internalVoltage = (2040 * ifield + env.variation * 1.5) * n / nominalSpeed;
       const x = generator.xd * n / nominalSpeed;
       i = n > 1 ? internalVoltage / (root3 * Math.hypot(r + shuntR, x)) : 0;
       u = root3 * i * shuntR;
@@ -143,7 +149,7 @@
       const terminal = Math.max(0, Math.sqrt(Math.max(0, e ** 2 - across ** 2)) - inPhase);
       u = root3 * terminal;
       p = factor * 3 * terminal * i;
-      if (test === 'inductive' && env.real) p = Math.min(3 * terminal * i, 3 * 1.08 * i ** 2);
+      if (test === 'inductive') p = Math.min(3 * terminal * i, 3 * 1.08 * env.variation * i ** 2);
       q = Math.sqrt(Math.max(0, (3 * terminal * i) ** 2 - p ** 2));
     }
 
@@ -275,7 +281,7 @@
   function polarityTest(controls, dynamic, env) {
     const u = dynamic.energized ? dynamic.voltage * (1 + env.voltageDrift) : 0;
     const ratio = Boolean(controls.reversed) === (controls.pair === 1) ? 0.42 : 0;
-    const leakage = env.real && ratio === 0 ? u * (0.0035 + 0.0008 * Math.sin(env.seed)) : 0;
+    const leakage = ratio === 0 ? u * env.variation * (0.0035 + 0.0008 * Math.sin(env.seed)) : 0;
     return {
       u: sensed(u, env, 1, 1),
       i: sensed(u / Math.hypot(65 * env.copper + env.lineR, 308), env, 5, 3),
@@ -288,8 +294,8 @@
     return { energized: false, n: 0, voltage: 0, field: 0, fieldDirection: 0, load: 0, heat: 0, time: 0, angle: 0, overTime: 0, settling: 0 };
   }
 
-  function reading(lab, test, controls, dynamic, real, seed) {
-    const env = environment(real, dynamic.time, dynamic.heat, seed, dynamic.n);
+  function reading(lab, test, controls, dynamic, realism, seed) {
+    const env = environment(realism, dynamic.time, dynamic.heat, seed, dynamic.n);
     if (test === 'dc') return coldResistance(lab, controls, dynamic, env);
     if (test === 'polarity') return polarityTest(controls, dynamic, env);
     if (lab === 5) return generatorTest(test, controls, dynamic, env);
@@ -297,9 +303,9 @@
     return motorTest(test, controls, dynamic, env);
   }
 
-  function advance(lab, test, controls, dynamic, real, seed, dt) {
+  function advance(lab, test, controls, dynamic, realism, seed, dt) {
     const on = dynamic.energized;
-    const env = environment(real, dynamic.time, dynamic.heat, seed, dynamic.n);
+    const env = environment(realism, dynamic.time, dynamic.heat, seed, dynamic.n);
     const volts = on ? controls.voltage ?? 0 : 0;
     const field = on ? controls.field ?? 0 : 0;
     const load = on ? controls.load ?? 0 : 0;
@@ -312,12 +318,12 @@
     let target = 0;
     if (on && test !== 'dc' && test !== 'static' && test !== 'locked' && test !== 'polarity') {
       target = lab === 8 ? targetMotorSpeed(dynamic.voltage, load, env) : controls.n;
-      if (lab === 5 && real) target -= 2.2 * dynamic.load;
+      if (lab === 5) target -= 2.2 * env.variation * dynamic.load;
     }
     dynamic.n = approach(dynamic.n, target, dt, target > 0 ? 0.56 : 0.42);
     if (dynamic.n < 0.05) dynamic.n = 0;
     dynamic.angle = (dynamic.angle + (nominalSpeed - dynamic.n - env.rpmRipple) / 30 * revolution * dt) % revolution;
-    const current = reading(lab, test, controls, dynamic, real, seed).i ?? 0;
+    const current = reading(lab, test, controls, dynamic, realism, seed).i ?? 0;
     const thermalTarget = on ? limit(27 * (current / (lab === 8 ? motor.current : generator.current)) ** 2 + (dynamic.n > 0 ? 3 : 0), 0, 52) : 0;
     dynamic.heat = approach(dynamic.heat, thermalTarget, dt, on ? 68 : 94);
   }

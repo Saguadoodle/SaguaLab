@@ -295,19 +295,21 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css">
-<link rel="stylesheet" href="./instrument-panel.css">
+<link rel="stylesheet" href="./workbench.css?v=20261208.3">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261208.3">
 </head>
 <body>
 <header class="top workbench-top">
   <div class="top-core">
     <div class="brand"><span class="mark" aria-hidden="true">∿</span><span>电机学虚拟实验台</span></div>
     <div class="top-actions">
-      <div class="model-switch">
-        <button class="btn" id="simulation-toggle" type="button" role="switch" aria-checked="false" aria-label="拟实仿真">
-          <span class="model-led" aria-hidden="true"></span><span id="simulation-label">拟实仿真关</span>
-        </button>
-        <button class="btn quiet" id="simulation-info" type="button">模式说明</button>
+      <div class="realism-control">
+        <div class="realism-adjustment">
+          <label for="simulation-realism">拟真程度</label>
+          <input id="simulation-realism" type="range" min="0" max="100" step="1" value="0">
+          <output id="simulation-value" for="simulation-realism" aria-hidden="true">0%</output>
+        </div>
+        <button class="btn quiet" id="simulation-info" type="button">拟真说明</button>
       </div>
       <button class="btn quiet" id="overview-open" type="button">实验简介</button>
       <button class="btn quiet" id="unit-help-open" type="button" hidden>实验步骤</button>
@@ -391,7 +393,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         </div>
         <div class="unit-graph-empty" id="unit-plot-empty">记录读数后绘图</div>
         <canvas class="unit-graph" id="unit-plot" role="img" hidden></canvas>
-        <div class="legend" id="unit-legend" hidden><span style="--key:#84dec8">理想</span><span style="--key:#efbc78">拟实仿真</span></div>
+        <div class="legend" id="unit-legend" hidden></div>
       </section>
     </div>
     <footer class="site-foot">虚拟装置的额定值与测量结果用于电机学练习。</footer>
@@ -597,7 +599,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     </div>
   </section>
 
-  <footer class="site-foot">依据实验指导书实验六、图 6-1 及表 6-1／6-2。仿真额定功率 200 W、额定电流 0.65 A，用于练习。</footer>
+  <footer class="site-foot" id="grid-rating"></footer>
   </div>
 </main>
 
@@ -649,13 +651,14 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
 </dialog>
 
 <dialog id="model-dialog" aria-labelledby="model-title">
-  <div class="panel-head"><h2 id="model-title">仿真模式</h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
+  <div class="panel-head"><h2 id="model-title">拟真程度</h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
   <p id="simulation-description" role="status"></p>
   <ul class="unit-rules">
-    <li><strong>理想。</strong>采用标称参数，工况与采样时刻相同时，读数可重复。</li>
-    <li><strong>拟实仿真。</strong>模拟转速微波动、负载变化后的过渡过程、电源及引线压降、绕组温升与电阻变化、仪表精度和量化。同步发电机空载还模拟剩磁和磁滞。</li>
+    <li><strong>0%</strong> 使用理想模型。工况与采样时刻相同时，读数可重复。</li>
+    <li><strong>50%</strong> 对应原「拟实仿真开」的扰动强度，计入转速与转矩波动、引线压降、绕组温升和仪表误差。</li>
+    <li><strong>100%</strong> 将这些扰动项的幅度提高约六成。仿真仍按同一套电机方程与仪表关系计算。</li>
   </ul>
-  <p class="fine">所有实验共用这个开关。记录表、Excel 和 CSV 会标明每组读数的模式与来源。参数为教学模型的估计值，具体设备的数据需做实测校准。</p>
+  <p class="fine">所有实验共用滑块。记录表、Excel 和 CSV 会标明每组读数采样时的拟真程度和数据来源。</p>
 </dialog>
 
 <dialog id="unit-help-dialog" aria-labelledby="unit-help-title">
@@ -700,11 +703,11 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261208.2"></script>
-<script src="./excel.js?v=20261208.2"></script>
-<script src="./lab-ui.js?v=20261208.2"></script>
+<script src="./machines.js?v=20261208.3"></script>
+<script src="./excel.js?v=20261208.3"></script>
+<script src="./lab-ui.js?v=20261208.3"></script>
 <script>
-globalThis.machineLabMode = { real: false };
+globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
   const dialog = document.getElementById('lab-csv-dialog');
   const previewLink = document.getElementById('lab-csv-link');
@@ -742,12 +745,15 @@ globalThis.downloadLabCsv = (() => {
 const byId = id => document.getElementById(id);
 const machine = globalThis.MachineLab;
 const ui = globalThis.MachineLabUi;
-const rated = { voltage: 220, frequency: 50, speed: 1500, power: 200, current: 0.65 };
+const rated = machine.generator;
+const simulation = globalThis.machineLabSimulation;
+const referencePower = 150;
 const syncLimits = { voltage: 5, frequency: 0.15, angle: 12 };
 const reactance = 55;
 const rotorResistance = 95;
 const maxStart = 180;
-const root3 = Math.sqrt(3);
+const { root3 } = machine;
+const maxDrivePower = Math.floor(0.985 * root3 * rated.voltage * rated.workingCurrent);
 const rad = Math.PI / 180;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const wrap = angle => (angle + 540) % 360 - 180;
@@ -908,7 +914,7 @@ function newBench() {
     breaker: false, hasSynced: false, gridSet: 0, rst: maxStart, rf1: 0, rf2: 225,
     speed: 0, angle: -112, mechanical: 0, overloadTime: 0, trip: '', rejectedUntil: 0,
     messages: [{ message: '实验台断电。请先按图 6-1 接线。', tone: '', seconds: 0 }],
-    rows: { p: [], q: [] }, fieldZero: [null, null], started: performance.now(),
+    rows: { p: [], q: [] }, fieldZero: new Map(), started: performance.now(),
     time: 0, heat: 0, seed: Math.random() * 2 * Math.PI
   };
 }
@@ -1293,21 +1299,37 @@ function freeSpeed() {
 }
 
 function targetPower() {
-  return clamp(2.5 * (freeSpeed() - rated.speed), -110, 345);
+  const availablePower = maxDrivePower * Math.min(bench.gridSet / rated.voltage, 1);
+  return clamp(2.5 * (freeSpeed() - rated.speed), -110, availablePower);
 }
 
 function phaseDirection(order) {
   return order[1] === (order[0] + 1) % 3 ? 1 : -1;
 }
 
+function gridResistance(env) {
+  return env.variation * (rated.resistance * env.copper + .16);
+}
+
+function withinRatedCurrent(r) {
+  return Math.max(r.actualCurrent, r.ia, r.ib, r.ic) < rated.current;
+}
+
+function gridEnvironment() {
+  return machine.environment(simulation.realism, bench.time, bench.heat, bench.seed, bench.speed);
+}
+
+function fieldResistance(env) {
+  return rotorResistance * (1 + .55 * (env.copper - 1)) + env.variation * .28;
+}
+
 function readBench() {
-  const real = globalThis.machineLabMode.real;
-  const env = machine.environment(real, bench.time, bench.heat, bench.seed, bench.speed);
+  const realism = simulation.realism;
+  const env = gridEnvironment();
   const grid = bench.ac ? bench.gridSet * (1 + env.voltageDrift) : 0;
-  const warmRotorResistance = rotorResistance * (1 + .55 * (env.copper - 1));
-  const field = bench.gsField ? 24 / (warmRotorResistance + bench.rf2 + (real ? .28 : 0)) : 0;
+  const field = bench.gsField ? 24 / (fieldResistance(env) + bench.rf2) : 0;
   const speed = Math.max(0, (bench.breaker ? rated.speed : bench.speed) + env.rpmRipple);
-  const emf = (rated.voltage * field / ratedField + (real && field === 0 ? 1.4 : 0)) * speed / rated.speed;
+  const emf = (rated.voltage * field / ratedField + (field === 0 ? env.variation * 1.4 : 0)) * speed / rated.speed;
   const voltage = bench.breaker ? grid : emf;
   const trios = wiring.groups.main;
   const phaseOffset = phaseOffsets[trios.gen[0]] - phaseOffsets[trios.grid[0]];
@@ -1324,13 +1346,13 @@ function readBench() {
   });
 
   const terminal = bench.breaker && grid > 0 ? machine.drivenGenerator({
-    e: emf, u: grid, x: reactance, r: real ? machine.generator.resistance * env.copper + .16 : 0,
-    mechanical: bench.mechanical + (real ? env.torqueRipple * 135 : 0)
+    e: emf, u: grid, x: reactance, r: gridResistance(env),
+    mechanical: bench.mechanical + env.torqueRipple * 135
   }) : { p: 0, q: 0, current: 0, unstable: false };
   const direction = phaseDirection(trios.grid);
   const meter = machine.threePhase({ u: grid, i: terminal.current, p: terminal.p, q: terminal.q }, env, direction);
   return {
-    real, grid: meter.u, field: machine.sensed(field, env, 10, 5), speed: machine.tachometer(speed, env),
+    realism, grid: meter.u, field: machine.sensed(field, env, 10, 5), speed: machine.tachometer(speed, env),
     voltage: machine.sensed(voltage, env, 14, 1), trueVoltage: voltage, trueGrid: grid,
     frequency, slip, angle, sameSequence, lampVoltage, unstable: terminal.unstable,
     p: meter.p, q: meter.q, current: meter.i, actualCurrent: terminal.current,
@@ -1489,7 +1511,7 @@ const actions = {
 
 function stepMachine(dt) {
   bench.time += dt;
-  const env = machine.environment(globalThis.machineLabMode.real, bench.time, bench.heat, bench.seed, bench.speed);
+  const env = gridEnvironment();
   const speed = bench.breaker ? rated.speed : freeSpeed();
   bench.speed += (speed - bench.speed) * (1 - Math.exp(-dt / (bench.armature ? .22 : .50)));
   if (!bench.armature && bench.speed < .1) bench.speed = 0;
@@ -1539,8 +1561,8 @@ function updateLive(r) {
   const pf = r.pf === null ? '—' : r.pf.toFixed(3);
   setText('other-meters', 'IA ' + r.ia.toFixed(3) + ' A　 IB ' + r.ib.toFixed(3) + ' A　 IC ' + r.ic.toFixed(3) + ' A　 PⅠ ' +
     readFixed(r.wattA, 1) + ' W　 PⅡ ' + readFixed(r.wattC, 1) + ' W　 cosφ ' + pf +
-    (r.real ? '　绕组 ' + r.temperature.toFixed(1) + ' °C' : ''));
-  byId('stator-readout').dataset.tone = r.current > rated.current ? 'warn' : '';
+    (r.realism ? '　绕组 ' + r.temperature.toFixed(1) + ' °C' : ''));
+  byId('stator-readout').dataset.tone = withinRatedCurrent(r) ? '' : 'warn';
   const phaseLamps = document.querySelectorAll('[data-lamp]');
   r.lampVoltage.forEach((voltage, index) => {
     phaseLamps[index].style.setProperty('--intensity', displayLamp(index));
@@ -1564,9 +1586,10 @@ function updateLive(r) {
   if (bench.trip) {
     setNotice('sync-feedback', bench.trip, 'error');
   } else if (bench.breaker) {
-    setNotice('sync-feedback', r.current > rated.current
-      ? '定子电流超过仿真额定值 0.65 A。'
-      : '已并网。A 相灯熄灭，交叉接法的 B、C 灯仍等亮。', r.current > rated.current ? 'warn' : 'ok');
+    const safe = withinRatedCurrent(r);
+    setNotice('sync-feedback', safe
+      ? '已并网。A 相灯熄灭，交叉接法的 B、C 灯仍等亮。'
+      : `定子电流已达到 ${rated.current.toFixed(2)} A 额定限值。`, safe ? 'ok' : 'warn');
   } else {
     const issue = syncProblem(r);
     const rejected = issue && performance.now() < bench.rejectedUntil;
@@ -1700,16 +1723,31 @@ function adjust(id, value) {
 }
 
 const columns = {
-  p: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'PⅠ (W)', 'PⅡ (W)', 'P₂ (W)', 'cosφ', '仿真模式', '数据来源'],
-  q: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'I<sub>f</sub> (A)', 'cosφ', '仿真模式', '数据来源']
+  p: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'PⅠ (W)', 'PⅡ (W)', 'P₂ (W)', 'cosφ', '拟真程度', '数据来源'],
+  q: ['序号', 'I<sub>A</sub> (A)', 'I<sub>B</sub> (A)', 'I<sub>C</sub> (A)', 'I (A)', 'I<sub>f</sub> (A)', 'cosφ', '拟真程度', '数据来源']
 };
 const maxRows = { p: 7, q: 10 };
-const halfPower = rated.power / 2;
-const currentRows = key => bench.rows[key].filter(row => row.real === globalThis.machineLabMode.real);
+const halfPower = referencePower / 2;
+const halfPowerTolerance = 0.05 * halfPower;
+const powerFractions = [0, .18, .36, .54, .72, .87, 1];
+const excitationFractions = [1, .78, .57, .36, .17, 0, -.19, -.42, -.70, -1];
+const currentRows = key => bench.rows[key].filter(row => row.realism === simulation.realism);
 const manualRows = key => currentRows(key).filter(row => row.source !== '自动生成仿真');
 
 function atHalfPower(r) {
-  return Math.abs(r.p - halfPower) <= .025 * rated.power;
+  return Math.abs(r.p - halfPower) <= halfPowerTolerance;
+}
+
+function curveReactiveLimit(voltage) {
+  const apparent = root3 * voltage * (rated.workingCurrent - .01);
+  return Math.sqrt(Math.max(0, apparent ** 2 - halfPower ** 2));
+}
+
+function curveField(q, voltage, resistance) {
+  // E = U + (R + jX)·I, using line voltage and total three-phase P and Q.
+  const inPhase = (resistance * halfPower + reactance * q) / voltage;
+  const quadrature = (reactance * halfPower - resistance * q) / voltage;
+  return ratedField * Math.hypot(voltage + inPhase, quadrature) / rated.voltage;
 }
 
 function switchSheet(key) {
@@ -1732,8 +1770,8 @@ function renderSheet() {
   const generated = currentRows(sheet).length - count;
   setText('data-count', count + ' / ' + maxRows[sheet] + ' 组' + (generated ? ' · 自动 ' + generated + ' 组' : ''));
   setText('data-instruction', active
-    ? '先使 I 接近零并标定 If₀，保持 If 不变，逐步增大 Rf1，从近零至额定电流采 6–7 组。'
-    : '让 P₂ 接近 100 W。从过励侧额定电流出发，增大 Rf2，经过电流最低点，再到欠励侧额定电流，共采 9–10 组。');
+    ? `先使 I 接近零并标定 If₀。保持 If 不变，逐步增大 Rf1，采 6–7 组数据，最高约 ${rated.workingCurrent.toFixed(2)} A。`
+    : `让 P₂ 接近 ${halfPower} W。从过励侧开始，增大 Rf2，经过电流最低点到欠励侧。采 9–10 组数据，每相低于 ${rated.current.toFixed(2)} A。`);
   setText('data-help', active
     ? 'I = (I_A + I_B + I_C) / 3　 P₂ = PⅠ + PⅡ　 cosφ = P₂ / (√3 UI)'
     : 'Q > 0 时过励并向电网送出无功。Q < 0 时欠励并从电网吸收无功。');
@@ -1767,7 +1805,7 @@ function rowCells(row, active) {
   const pf = row.pf === null ? '—' : readFixed(row.pf, 3);
   return [row.ia.toFixed(3), row.ib.toFixed(3), row.ic.toFixed(3), row.current.toFixed(3),
     ...(active ? [readFixed(row.wattA, 1), readFixed(row.wattC, 1), readFixed(row.p, 1)] : [readFixed(row.field, 3)]),
-    pf, row.real ? '拟实仿真' : '理想', row.source ?? '手动仿真'];
+    pf, row.realism + '%', row.source ?? '手动仿真'];
 }
 
 function setFieldZero() {
@@ -1779,7 +1817,7 @@ function setFieldZero() {
   if (manualRows('p').length) {
     return setNotice('data-feedback', '表 6-1 已有数据，请保持已有 If₀。撤销旧数据后可重新标定。', 'warn');
   }
-  bench.fieldZero[Number(r.real)] = r.field;
+  bench.fieldZero.set(r.realism, r.field);
   setNotice('data-feedback', '已标定 If₀ = ' + r.field.toFixed(3) + ' A。保持 Rf2 不动，调 Rf1 并逐组记录。', 'ok');
   updateDataLive(r);
 }
@@ -1790,11 +1828,11 @@ function captureReading(source = '手动仿真') {
   const rows = bench.rows[sheet];
   if (!bench.breaker) return setNotice('data-feedback', '请先合 S₁，将发电机投入并网运行。', 'warn');
   if (Math.abs(bench.mechanical - targetPower()) > 2.5) return setNotice('data-feedback', '等功率读数稳定后再记录。', 'warn');
-  if (r.current > rated.current + .005) return setNotice('data-feedback', '定子电流超过 0.65 A。调回额定范围，再记录。', 'warn');
-  const referenceField = bench.fieldZero[Number(r.real)];
-  if (active && referenceField === null) return setNotice('data-feedback', '先用「标定 If₀」记录定子电流接近零时的励磁。', 'warn');
+  if (!withinRatedCurrent(r)) return setNotice('data-feedback', `将每相定子电流调到 ${rated.current.toFixed(2)} A 以下，再记录。`, 'warn');
+  const referenceField = bench.fieldZero.get(r.realism);
+  if (active && referenceField === undefined) return setNotice('data-feedback', '先用「标定 If₀」记录当前拟真程度下定子电流接近零时的励磁。', 'warn');
   if (active && Math.abs(r.field - referenceField) > .002) return setNotice('data-feedback', '请保持励磁电流 If 为已标定的 If₀。', 'warn');
-  if (!active && !atHalfPower(r)) return setNotice('data-feedback', '把 P₂ 调到约 100 W（95–105 W），再改变 Rf2 采点。', 'warn');
+  if (!active && !atHalfPower(r)) return setNotice('data-feedback', `把 P₂ 调到约 ${halfPower} W（±${halfPowerTolerance} W），再改变 Rf2 采点。`, 'warn');
   const modeRows = manualRows(sheet);
   if (modeRows.some(row => active ? Math.abs(row.p - r.p) < 1 : Math.abs(row.field - r.field) < .0006)) {
     return setNotice('data-feedback', active ? '此功率点已记录，请换一个 Rf1 值。' : '此励磁点已记录，请换一个 Rf2 值。', 'warn');
@@ -1804,7 +1842,7 @@ function captureReading(source = '手动仿真') {
   renderSheet();
   updateDataLive(r);
   const number = modeRows.length + 1;
-  const message = active && number >= 6 ? '本模式已记录 ' + number + ' 组有功调节数据。' : '本模式已记录第 ' + number + ' 组。';
+  const message = active && number >= 6 ? '已记录 ' + number + ' 组有功调节数据。' : '已记录第 ' + number + ' 组。';
   setNotice('data-feedback', message, 'ok');
 }
 
@@ -1812,8 +1850,8 @@ function updateDataLive(r) {
   const first = currentRows(sheet)[0];
   const voltage = first ? first.grid.toFixed(1) : r.grid ? r.grid.toFixed(1) : '—';
   if (sheet === 'p') {
-    const referenceField = bench.fieldZero[Number(r.real)];
-    const reference = referenceField === null ? '—' : referenceField.toFixed(3);
+    const referenceField = bench.fieldZero.get(r.realism) ?? first?.referenceField;
+    const reference = referenceField === undefined ? '—' : referenceField.toFixed(3);
     setText('sheet-info', 'U = ' + voltage + ' V (Y)　 If₀ = ' + reference + ' A');
   } else {
     setText('sheet-info', 'n = ' + (first || bench.breaker ? rated.speed : '—') + ' r/min　 U = ' + voltage + ' V　 P₂ ≈ ' + halfPower + ' W');
@@ -1851,7 +1889,7 @@ function drawChart(live) {
   const bottom = height - 43;
   const minField = .08;
   const maxField = .22;
-  const maxCurrent = .76;
+  const maxCurrent = Math.ceil(rated.current * 10) / 10;
   const x = value => left + (value - minField) / (maxField - minField) * (right - left);
   const y = value => bottom - value / maxCurrent * (bottom - top);
   ctx.font = '11px ui-monospace, monospace';
@@ -1859,7 +1897,7 @@ function drawChart(live) {
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
   for (let index = 0; index <= 5; index++) {
-    const value = index * .15;
+    const value = index * maxCurrent / 5;
     ctx.strokeStyle = '#2c3b3f';
     ctx.beginPath();
     ctx.moveTo(left, y(value));
@@ -1902,7 +1940,7 @@ function drawChart(live) {
   ctx.setLineDash([]);
   ctx.fillStyle = '#efbc78';
   ctx.textAlign = 'right';
-  ctx.fillText('Iₙ 0.65 A', right - 4, y(rated.current) - 8);
+  ctx.fillText(`Iₙ ${rated.current.toFixed(2)} A`, right - 4, y(rated.current) - 8);
 
   const points = currentRows('q').sort((a, b) => a.field - b.field);
   ctx.save();
@@ -1945,8 +1983,8 @@ function exportSheet(excel = false) {
   if (!rows.length) return;
   const active = sheet === 'p';
   const standardColumns = active
-    ? ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'PI (W)', 'PII (W)', 'P2 (W)', 'cosφ', '仿真模式', '数据来源', 'U (V)', 'If0 (A)']
-    : ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'If (A)', 'cosφ', '仿真模式', '数据来源', 'U (V)', 'n (r/min)', 'P2 (W)'];
+    ? ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'PI (W)', 'PII (W)', 'P2 (W)', 'cosφ', '拟真程度', '数据来源', 'U (V)', 'If0 (A)']
+    : ['序号', 'IA (A)', 'IB (A)', 'IC (A)', 'I (A)', 'If (A)', 'cosφ', '拟真程度', '数据来源', 'U (V)', 'n (r/min)', 'P2 (W)'];
   const note = active ? ['实验六 表6-1', '有功调节'] : ['实验六 表6-2', 'V 形曲线', '目标有功 (W)', halfPower];
   const records = rows.map((row, index) => [
     index + 1, ...rowCells(row, active), row.grid.toFixed(1),
@@ -2028,8 +2066,7 @@ function gridSync() {
 }
 
 function gridSetField(target) {
-  const r = readBench();
-  if (r.field > 0) adjust('rf2', bench.rf2 + 24 / target - 24 / r.field);
+  if (bench.gsField) adjust('rf2', 24 / target - fieldResistance(gridEnvironment()));
 }
 
 function gridSetPower(power) {
@@ -2040,27 +2077,33 @@ function gridSetPower(power) {
 
 function gridAssistReading(key) {
   if (manualRows(key).length >= maxRows[key]) return;
-  const refIndex = Number(globalThis.machineLabMode.real);
-  if (key === 'p' && bench.fieldZero[refIndex] === null) {
+  const realism = simulation.realism;
+  if (key === 'p' && !bench.fieldZero.has(realism)) {
     gridSetPower(0);
     gridSetField(ratedField * readBench().trueGrid / rated.voltage);
     setFieldZero();
   }
   const previous = manualRows(key);
   if (key === 'p') {
-    const reference = bench.fieldZero[refIndex];
-    if (reference === null) return;
+    const reference = bench.fieldZero.get(realism);
+    if (reference === undefined) return;
     gridSetField(reference);
-    const power = [27, 55, 87, 120, 153, 185, 214].find(value => previous.every(point => Math.abs(point.p - value) > 6));
+    const power = powerFractions.map(fraction => fraction * maxDrivePower)
+      .find(value => previous.every(point => Math.abs(point.p - value) > 6));
     if (power === undefined) return;
     gridSetPower(power);
     gridSetField(reference);
   } else {
+    const voltage = readBench().trueGrid;
+    const resistance = gridResistance(gridEnvironment());
+    const qLimit = curveReactiveLimit(voltage);
+    const field = excitationFractions.map(fraction => curveField(fraction * qLimit, voltage, resistance))
+      .find(value => previous.every(point => Math.abs(point.field - value) > .002));
+    if (field === undefined) return;
+    gridSetField(field);
     gridSetPower(halfPower);
-    const factor = [1.18, 1.12, 1.06, 1, .94, .88, .79, 1.22, .84, .75].find(value =>
-      previous.every(point => Math.abs(point.field - ratedField * value) > .002));
-    if (factor === undefined) return;
-    gridSetField(ratedField * factor);
+    gridSetPower(2 * halfPower - readBench().p);
+    gridSetField(field);
   }
   captureReading('步骤辅助仿真');
 }
@@ -2096,31 +2139,37 @@ function skipGridStep(step) {
 }
 
 function generateGridRows() {
-  const real = globalThis.machineLabMode.real;
+  const realism = simulation.realism;
   const active = sheet === 'p';
   const random = () => 2 * Math.random() - 1;
   const seed = Math.PI * (1 + random());
-  const setpoints = active ? [0, 36, 73, 109, 147, 183, 222] : [1.22, 1.17, 1.11, 1.05, 1, .95, .9, .85, .80, .76];
-  const referenceField = ratedField * (1 + .004 * random());
+  const setpoints = active ? powerFractions : excitationFractions;
+  const fieldOffset = 1 + .002 * random();
+  const referenceField = ratedField * fieldOffset;
   const rows = setpoints.map((value, index) => {
-    const env = machine.environment(real, 8 * index + 3, real ? 4 + 2 * index : 0, seed, rated.speed);
+    const env = machine.environment(realism, 8 * index + 3, 4 + 2 * index, seed, rated.speed);
     const grid = rated.voltage * (1 + env.voltageDrift);
-    const field = active ? referenceField : referenceField * (value + .009 * random());
-    const mechanical = active ? Math.max(0, value + 5 * random()) : halfPower + 2.1 * random();
+    const r = gridResistance(env);
+    const q = curveReactiveLimit(grid) * (value + .01 * random());
+    const field = active ? referenceField : curveField(q, grid, r) * fieldOffset;
+    const mechanical = active ? clamp(maxDrivePower * value + 1.6 * random(), 0, maxDrivePower)
+      : halfPower + r * (halfPower ** 2 + q ** 2) / grid ** 2 + .8 * random();
     const terminal = machine.drivenGenerator({
-      e: rated.voltage * field / ratedField, u: grid, x: reactance,
-      r: real ? machine.generator.resistance * env.copper + .16 : 0, mechanical
+      e: rated.voltage * field / ratedField, u: grid, x: reactance, r,
+      mechanical: mechanical + env.torqueRipple * 135
     });
     const meter = machine.threePhase({ u: grid, i: terminal.current, p: terminal.p, q: terminal.q }, env);
     return {
-      ...meter, grid: meter.u, current: meter.i, speed: machine.tachometer(rated.speed + env.rpmRipple, env),
-      field: machine.sensed(field, env, 10, 5), real, referenceField, source: '自动生成仿真'
+      ...meter, grid: meter.u, current: meter.i, actualCurrent: terminal.current,
+      speed: machine.tachometer(rated.speed + env.rpmRipple, env),
+      field: machine.sensed(field, env, 10, 5), realism, referenceField, source: '自动生成仿真'
     };
-  }).filter(row => row.current <= rated.current + .005);
-  bench.rows[sheet] = bench.rows[sheet].filter(row => row.source !== '自动生成仿真' || row.real !== real).concat(rows);
+  }).filter(withinRatedCurrent);
+  if (!rows.length) return setNotice('data-feedback', '本次未得到低于额定电流的工况，请重新生成。', 'warn');
+  bench.rows[sheet] = bench.rows[sheet].filter(row => row.source !== '自动生成仿真' || row.realism !== realism).concat(rows);
   renderSheet();
   updateDataLive(readBench());
-  setNotice('data-feedback', '已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新本模式的自动数据。', 'ok');
+  setNotice('data-feedback', '已生成 ' + rows.length + ' 组演示仿真数据。再次生成会更新当前拟真程度的自动数据。', 'ok');
 }
 
 function setView(key, focus = false) {
@@ -2177,6 +2226,7 @@ function resetBench() {
 }
 
 wiring = evaluateWiring();
+setText('grid-rating', `发电机额定线电压 ${rated.voltage} V、额定线电流 ${rated.current.toFixed(2)} A。教学有功基准 ${referencePower} W。依据实验六图 6-1 及表 6-1／6-2。`);
 addWiringTabs();
 renderControls();
 switchCircuit('main');
@@ -2283,10 +2333,11 @@ document.addEventListener('keydown', event => {
   tabs[next].click();
 });
 
-window.addEventListener('lab-simulation-change', () => {
+window.addEventListener('lab-realism-change', () => {
   const reading = readBench();
   if (view === 'live' && !byId('lab-six').hidden) updateLive(reading);
   if (view === 'record') {
+    setNotice('data-feedback', '');
     renderSheet();
     if (!byId('lab-six').hidden) updateDataLive(reading);
   }
@@ -2308,10 +2359,10 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261208.2"></script>
-<script src="./experiment-session.js?v=20261208.2"></script>
-<script src="./lab-assist.js?v=20261208.2"></script>
-<script src="./workbench.js?v=20261208.2"></script>
-<script src="./arcade.js?v=20261208.2"></script>
+<script src="./experiment-settings.js?v=20261208.3"></script>
+<script src="./experiment-session.js?v=20261208.3"></script>
+<script src="./lab-assist.js?v=20261208.3"></script>
+<script src="./workbench.js?v=20261208.3"></script>
+<script src="./arcade.js?v=20261208.3"></script>
 </body>
 </html>

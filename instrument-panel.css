@@ -32,7 +32,7 @@ h1 { letter-spacing: -.045em; }
 .btn.primary, .btn.primary:hover:not(:disabled) { color: #201612; background: #f4b783; border-color: #f5bd8c; }
 .btn.primary:hover:not(:disabled) { background: #ffd4af; }
 .btn.red { background: #3b272c; border-color: #674049; }
-.btn[aria-pressed="true"], .model-switch .btn[aria-checked="true"] {
+.btn[aria-pressed="true"] {
   color: #c3f0cf;
   background: #2b3932;
   border-color: #547862;

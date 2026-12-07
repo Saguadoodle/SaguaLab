@@ -2,6 +2,7 @@
   'use strict';
 
   const machine = globalThis.MachineLab;
+  const { generator } = machine;
   const external = new Set(['external1', 'external08']);
   const generatedSource = '自动生成仿真';
   const assistedSource = '步骤辅助仿真';
@@ -34,15 +35,15 @@
   const example = {
     dc: { dc: 0.05 },
     open: { n: 1500, field: 0.13 },
-    short: { n: 1500, field: 0.06 },
-    inductive: { n: 1500, field: 0.19, load: 0.65 },
-    external1: { n: 1500, load: 0.65 },
-    external08: { n: 1500, load: 0.65 },
-    regulate: { n: 1500, load: 0.45 },
+    short: { n: 1500, field: 0.041 },
+    inductive: { n: 1500, field: 0.19, load: generator.workingCurrent },
+    external1: { n: 1500, load: generator.workingCurrent },
+    external08: { n: 1500, load: generator.workingCurrent },
+    regulate: { n: 1500, load: 0.30 },
     slip: { n: 1495, voltage: 24 },
-    negative: { n: 1500, voltage: 11.1 },
-    zero: { n: 1500, voltage: 30 },
-    static: { rotor: 0, voltage: 7 },
+    negative: { n: 1500, voltage: 7.8 },
+    zero: { n: 1500, voltage: 20 },
+    static: { rotor: 0, voltage: 4.4 },
     strobe: { voltage: 220, load: 0.35 },
     polarity: { voltage: 90 },
     noLoad: { voltage: 220 },
@@ -60,8 +61,8 @@
       const field = (low + high) / 2;
       const voltage = machine.reading(session.lab, session.test, values, {
         ...dynamics, field, fieldDirection: 0
-      }, session.real, session.seed).u;
-      if (voltage >= 220) high = field;
+      }, session.realism, session.seed).u;
+      if (voltage >= generator.voltage) high = field;
       else low = field;
     }
     session.control('field', (low + high) / 2);
@@ -77,10 +78,10 @@
       if (reversed !== undefined) session.control('reversed', reversed);
     }
     if (!power(session)) return false;
-    const first = external.has(session.test) && session.station.rows.find(row => row.real === session.real && row.source !== generatedSource);
+    const first = external.has(session.test) && session.station.rows.find(row => row.realism === session.realism && row.source !== generatedSource);
     if (first) {
       values.field = first.settingField;
-      if (isExample) values.load = 0.4;
+      if (isExample) values.load = 0.27;
     }
     for (const [control, value] of Object.entries(values)) session.control(control, value);
     steady(session);
@@ -121,22 +122,22 @@
       case 'open':
         return [...sweep('field', [0.22, 0.192, 0.16, 0.132, 0.105, 0.067, 0.033], 0.004), { field: 0 }];
       case 'short':
-        return [...sweep('field', [0.067, 0.055, 0.045, 0.034, 0.021, 0.01], 0.002), { field: 0 }];
+        return [...sweep('field', [0.045, 0.038, 0.030, 0.023, 0.014, 0.007], 0.001), { field: 0 }];
       case 'inductive':
-        return sweep('field', [0.068, 0.092, 0.121, 0.154, 0.179, 0.225, 0.26], 0.004, { load: 0.65 });
+        return sweep('field', [0.068, 0.092, 0.121, 0.154, 0.179, 0.225, 0.26], 0.004, { load: generator.workingCurrent });
       case 'external1':
       case 'external08':
-        return [{ load: 0.65 }, ...sweep('load', [0.52, 0.42, 0.32, 0.21, 0.12], 0.009), { load: 0 }];
+        return [{ load: generator.workingCurrent }, ...sweep('load', [0.36, 0.29, 0.22, 0.14, 0.08], 0.006), { load: 0 }];
       case 'regulate':
-        return [{ load: 0 }, ...sweep('load', [0.11, 0.22, 0.32, 0.43, 0.54, 0.64], 0.008)];
+        return [{ load: 0 }, ...sweep('load', [0.07, 0.14, 0.22, 0.29, 0.36, 0.435], 0.004)];
       case 'slip':
         return sweep('voltage', [16, 20, 24, 28, 32], 0.55, { n: jitter(1495, 0.8) });
       case 'negative':
-        return sweep('voltage', [10, 10.7, 11.3, 12], 0.18);
+        return sweep('voltage', [6.9, 7.4, 8, 8.6], 0.12);
       case 'zero':
-        return sweep('voltage', [28.6, 29.8, 30.9, 31.6], 0.15);
+        return sweep('voltage', [19.3, 19.6, 19.9, 20.15], 0.08);
       case 'static':
-        return [0, 45, 90].flatMap(rotor => sweep('voltage', [5.4, 7.3, 8.3], 0.17, { rotor }));
+        return [0, 45, 90].flatMap(rotor => sweep('voltage', rotor === 45 ? [5.4, 6.1, 6.8] : [3.8, 4.4, 4.9], 0.12, { rotor }));
       case 'polarity':
         return [0, 1, 2].flatMap(pair => [0, 1].map(reversed => ({ pair, reversed, voltage: jitter(90, 4) })));
       case 'noLoad':
@@ -154,7 +155,7 @@
   function generate(session, random = Math.random) {
     const copy = new globalThis.MachineExperimentSession(session.lab, 2 * Math.PI * random());
     copy.choose(session.test);
-    copy.setMode(session.real);
+    copy.setRealism(session.realism);
     const batch = batchConditions(session.test, random);
     // An external-characteristic series uses its own first point to freeze I_f.
     // Keep that reference in the isolated session while producing the series.

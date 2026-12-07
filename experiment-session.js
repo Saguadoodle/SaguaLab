@@ -2,9 +2,13 @@
   'use strict';
 
   const machine = globalThis.MachineLab;
+  const { generator } = machine;
   const { labs, windingNames } = globalThis.MachineLabSettings;
   const shaftTests = new Set(['open', 'short', 'inductive', 'external1', 'external08', 'regulate', 'slip', 'negative', 'zero', 'noLoad', 'load', 'strobe']);
-  const sourceLimits = { short: 0.84, negative: 0.38, zero: 0.74, static: 0.22, locked: 0.65, noLoad: 0.7, load: 0.7, strobe: 0.7 };
+  const sourceLimits = {
+    short: 1.3 * generator.current, negative: 0.59 * generator.current, zero: 1.14 * generator.current,
+    static: 0.22, locked: 0.65, noLoad: 0.7, load: 0.7, strobe: 0.7
+  };
   const measured = (value, digits = 1) => value.toFixed(digits);
   const near = (value, target, tolerance) => Math.abs(value - target) <= tolerance;
   const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
@@ -14,7 +18,7 @@
     constructor(lab, seed) {
       this.lab = lab;
       this.seed = seed;
-      this.real = false;
+      this.realism = 0;
       this.test = labs[lab].first;
       this.dynamics = machine.initialDynamics();
       this.stations = Object.fromEntries(Object.entries(labs[lab].tests).map(([key, spec]) => [
@@ -40,13 +44,13 @@
       return false;
     }
 
-    setMode(real) {
-      if (real === this.real) return;
-      this.real = real;
+    setRealism(realism) {
+      if (realism === this.realism) return;
+      this.realism = realism;
       this.dynamics.settling = 0.85;
       this.trace = [];
-      if (this.collection) this.cancelCapture('仿真模式已切换，请在新模式下重新采样。');
-      this.revision++;
+      if (this.collection) this.cancelCapture('拟真程度已改变，请等读数稳定后重新采样。');
+      else this.notify('');
     }
 
     choose(test) {
@@ -114,12 +118,12 @@
 
     controlValues() {
       if (this.lab !== 8 || !['noLoad', 'locked'].includes(this.test)) return this.controls;
-      const measuredR = this.stations.dc.rows.filter(row => row.real === this.real && row.source !== '自动生成仿真').map(row => row.r20);
+      const measuredR = this.stations.dc.rows.filter(row => row.realism === this.realism && row.source !== '自动生成仿真').map(row => row.r20);
       return { ...this.controls, r1: measuredR.length ? mean(measuredR) : undefined };
     }
 
     read() {
-      return machine.reading(this.lab, this.test, this.controlValues(), this.dynamics, this.real, this.seed);
+      return machine.reading(this.lab, this.test, this.controlValues(), this.dynamics, this.realism, this.seed);
     }
 
     guard(reading) {
@@ -134,23 +138,24 @@
         return c.voltage >= 11 && c.voltage <= 33 ? '' : '将低压调到 11–33 V。';
       }
       if (this.lab !== 8 && shaftTests.has(test) && !near(reading.n, 1500, 8)) return '将原动机调至约 1500 r/min。';
-      if (test === 'inductive' && (!near(reading.i, 0.65, 0.015) || reading.u < 3)) {
-        return '将负载调到 0.65 A，并增加励磁到端电压可测。';
+      const workingCurrent = generator.workingCurrent;
+      if (test === 'inductive' && (!near(reading.i, workingCurrent, 0.01) || reading.u < 3)) {
+        return `将负载调到 ${workingCurrent.toFixed(2)} A，并增加励磁到端电压可测。`;
       }
       if (extTests.has(test)) {
-        const first = this.station.rows.find(row => row.real === this.real && row.source !== '自动生成仿真');
-        if (!first && (!near(reading.u, 220, 4) || !near(reading.i, 0.65, 0.016))) {
-          return '先调到 U≈220 V、I≈0.65 A，记录固定励磁的起点。';
+        const first = this.station.rows.find(row => row.realism === this.realism && row.source !== '自动生成仿真');
+        if (!first && (!near(reading.u, generator.voltage, 4) || !near(reading.i, workingCurrent, 0.01))) {
+          return `先调到 U≈${generator.voltage} V、I≈${workingCurrent.toFixed(2)} A，记录固定励磁的起点。`;
         }
         if (first && !near(first.settingField, c.field, 0.0011)) {
           return '把励磁设定恢复为 ' + first.settingField.toFixed(3) + ' A，再记录外特性。';
         }
       }
       if (test === 'regulate' && !near(reading.u, 220, 3)) return '调励磁，使机端电压恢复到 220 V（±3 V）。';
-      if (test === 'negative' && (reading.i < 0.19 || reading.i > 0.27)) return '将三相电流调到约 0.20–0.26 A。';
-      if (test === 'zero' && !near(reading.i, 0.65, 0.06)) return '将零序串联电流调到约 0.65 A。';
+      if (test === 'negative' && !near(reading.i, 0.16, 0.03)) return '将三相电流调到约 0.14–0.18 A。';
+      if (test === 'zero' && !near(reading.i, workingCurrent, 0.03)) return `将零序串联电流调到约 ${workingCurrent.toFixed(2)} A。`;
       if (test === 'static') {
-        if (reading.i < 0.06 || reading.i > 0.20) return '调节交流电压，使电流接近 0.13 A。';
+        if (!near(reading.i, 0.2 * generator.current, 0.035)) return '调节交流电压，使电流接近 0.09 A。';
         if (Math.min(c.rotor, Math.abs(c.rotor - 45), 90 - c.rotor) > 3) {
           return '细调转子，找到 d 轴（约 0°/90°）或 q 轴（约 45°）再记录。';
         }
@@ -191,7 +196,7 @@
     }
 
     store(row, source) {
-      this.station.rows.push({ ...row, real: this.real, source });
+      this.station.rows.push({ ...row, realism: this.realism, source });
       this.notify('已记录第 ' + this.station.rows.length + ' 组。', 'ok');
       return true;
     }
@@ -222,7 +227,7 @@
     advance(dt) {
       const d = this.dynamics;
       const previousSpeed = d.n;
-      machine.advance(this.lab, this.test, this.controlValues(), d, this.real, this.seed, dt);
+      machine.advance(this.lab, this.test, this.controlValues(), d, this.realism, this.seed, dt);
       this.lastSpeedRate = Math.abs(d.n - previousSpeed) / Math.max(dt, 0.001);
       if (!d.energized) return;
       const r = this.read();
@@ -241,7 +246,7 @@
         if (r.i < c.low.i || (r.i === c.low.i && r.u > c.low.u)) c.low = r;
         if (r.i > c.high.i || (r.i === c.high.i && r.u < c.high.u)) c.high = r;
       } else {
-        const rotation = machine.environment(this.real, d.time, d.heat, this.seed, d.n).rpmRipple;
+        const rotation = machine.environment(this.realism, d.time, d.heat, this.seed, d.n).rpmRipple;
         c.marks += 4 * Math.max(0, 1500 - d.n - rotation) / 60 * elapsed;
       }
       if (c.elapsed + 1e-8 < c.duration) return;
@@ -262,7 +267,7 @@
     }
 
     summary() {
-      const rows = this.station.rows.filter(row => row.real === this.real);
+      const rows = this.station.rows.filter(row => row.realism === this.realism);
       if (this.test === 'dc' && rows.length) {
         return windingNames.map(name => {
           const samples = rows.filter(row => row.pair === name).map(row => row.r20);
@@ -270,10 +275,10 @@
         }).join('　') + '（20 °C 相电阻均值）';
       }
       if (this.lab === 5 && (this.test === 'open' || this.test === 'short')) {
-        const open = this.stations.open.rows.filter(row => row.real === this.real).sort((a, b) => a.u - b.u);
+        const open = this.stations.open.rows.filter(row => row.realism === this.realism).sort((a, b) => a.u - b.u);
         const low = open.filter(row => row.u <= 220).at(-1);
         const high = open.find(row => row.u >= 220);
-        const short = this.stations.short.rows.filter(row => row.real === this.real);
+        const short = this.stations.short.rows.filter(row => row.realism === this.realism);
         const fit = machine.linearFit(short.map(row => [row.ifield, row.i]));
         if (low && high && fit?.slope > 0) {
           const ratedField = low.u === high.u ? low.ifield : low.ifield + (high.ifield - low.ifield) * (220 - low.u) / (high.u - low.u);
@@ -303,7 +308,7 @@
       }
       if (this.test === 'locked' && rows.length) {
         const atRated = rows.reduce((a, b) => Math.abs(a.i - 0.5) <= Math.abs(b.i - 0.5) ? a : b);
-        const dc = this.stations.dc.rows.some(row => row.real === this.real && row.source !== '自动生成仿真');
+        const dc = this.stations.dc.rows.some(row => row.realism === this.realism && row.source !== '自动生成仿真');
         return '最接近额定电流的一组　R′₂≈' + measured(atRated.r2, 2) + ' Ω　X₁≈X′₂≈' + measured(atRated.xk / 2, 2) +
           ' Ω。R₁取' + (dc ? '本台直流试验' : '模型标称') + '值并按温度折算。';
       }

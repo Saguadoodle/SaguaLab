@@ -1,13 +1,11 @@
 /* Navigation and the shared experiment stations */
 .workbench-top .top-core { flex-wrap: wrap; padding-block: 10px; }
 .workbench-top .top-actions { margin-left: auto; }
-.model-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-.model-switch .btn { font-size: .875rem; }
-.model-switch .btn[aria-checked="true"] { border-color: #64998b; color: #c2f3e3; background: #263c38; }
-.model-led { width: 1.55rem; height: .85rem; border-radius: 1rem; border: 1px solid currentColor; display: inline-flex; padding: 2px; align-items: center; }
-.model-led::before { content: ""; width: .4rem; height: .4rem; border-radius: 100%; background: currentColor; }
-.model-switch .btn[aria-checked="true"] .model-led { justify-content: flex-end; }
-#simulation-toggle { display: inline-flex; align-items: center; gap: 7px; }
+.realism-control { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.realism-control .btn { font-size: .875rem; }
+.realism-adjustment { display: flex; align-items: center; gap: .55rem; padding: 2px .65rem; min-height: 38px; border: 1px solid var(--line); border-radius: 6px; font-size: .875rem; }
+.realism-adjustment input { width: clamp(4.5rem, 15vw, 9.5rem); height: 32px; margin: 0; accent-color: var(--accent); }
+.realism-adjustment output { min-width: 4ch; text-align: right; color: var(--accent); font: .875rem var(--mono); }
 .lab-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
 .lab-link { display: grid; gap: 4px; min-height: 59px; align-content: center; padding: 9px 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; background: #182224; }
 .lab-link span { font-size: .8125rem; color: var(--muted); }
