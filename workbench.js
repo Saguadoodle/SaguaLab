@@ -23,6 +23,7 @@
   let yIndex = 0;
   let beforeFrame = performance.now();
   let beforeRender = 0;
+  const wiringPanel = globalThis.MachineUnitWiring.setup(currentSession, renderLive);
 
   function savedRealism() {
     try {
@@ -57,6 +58,19 @@
 
   function currentSession() {
     return sessions.get(active);
+  }
+
+  function setUnitView(view) {
+    document.querySelectorAll('[data-unit-view]').forEach(tab => {
+      const current = tab.dataset.unitView === view;
+      tab.setAttribute('aria-selected', String(current));
+      tab.tabIndex = current ? 0 : -1;
+      byId('unit-view-' + tab.dataset.unitView).hidden = !current;
+    });
+    if (view === 'run') {
+      renderRevision = -1;
+      renderLive();
+    }
   }
 
   function navigate(requested) {
@@ -106,7 +120,8 @@
       node.textContent = label;
       return node;
     }));
-    byId('unit-knobs').innerHTML = spec.controls.map(control => controlHTML(control, session.controls[control.key])).join('');
+    byId('unit-knobs').innerHTML = spec.controls.filter(control => !control.options)
+      .map(control => controlHTML(control, session.controls[control.key])).join('');
     byId('unit-knobs').querySelectorAll('input[type=range]').forEach(ui.refreshDial);
     byId('unit-meters').innerHTML = spec.meters.map(field =>
       '<div class="readout"><div class="label">' + field.name + '</div><output data-meter="' + field.key +
@@ -127,18 +142,14 @@
     yIndex = 0;
     plotSelect.value = '0';
     renderRevision = -1;
+    setUnitView('wire');
+    wiringPanel.show();
     renderLive();
   }
 
   function controlHTML(control, value) {
     const id = 'unit-value-' + control.key;
     const label = '<label for="' + id + '">' + control.name + '</label>';
-    if (control.options) {
-      const options = control.options.map((label, index) =>
-        '<option value="' + index + '"' + (index === value ? ' selected' : '') + '>' + label + '</option>').join('');
-      return '<div class="unit-knob">' + label + '<select id="' + id + '" data-knob="' + control.key + '" class="unit-select">' +
-        options + '</select></div>';
-    }
     const bounds = ' min="' + control.min + '" max="' + control.max + '" step="' + control.step + '" value="' + value + '"';
     return '<div class="unit-knob">' + label +
       ui.dial('<input type="range" aria-label="' + control.name + '旋钮" data-slider="' + control.key + '"' + bounds + '>') +
@@ -162,8 +173,9 @@
     const r = session.read();
     const spec = session.spec;
     const { energized, n } = session.dynamics;
-    const connected = session.station.connected;
+    const connected = session.connection.ready;
     const moving = !energized && n > 5;
+    wiringPanel.updateLock(session);
     for (const field of spec.meters) {
       const output = outputs.get(field.key);
       const value = valueText(r[field.key], field);
@@ -171,15 +183,12 @@
     }
     byId('unit-circuit').dataset.state = energized ? 'energized' : connected ? 'connected' : 'off';
     byId('unit-state').dataset.tone = energized ? 'ok' : connected ? 'active' : '';
-    text('unit-state', energized ? '运行中' : moving ? '减速中' : connected ? '回路已接入' : '回路断开');
+    text('unit-state', energized ? '运行中' : moving ? '减速中' : connected ? '接线就绪' : '待接线');
     text('unit-thermal', session.realism ? '绕组 ' + r.temperature.toFixed(1) + ' °C' : '理想仪表');
-    text('unit-wire', connected ? '断开回路' : '接入回路');
-    byId('unit-wire').disabled = energized || moving;
     text('unit-power', energized ? '断电停机' : '上电');
     byId('unit-power').classList.toggle('red', energized);
     byId('unit-power').disabled = moving;
     byId('unit-zero').disabled = energized;
-    for (const select of byId('unit-knobs').querySelectorAll('select')) select.disabled = energized || moving;
 
     const prompt = session.guard(r);
     const c = session.collection;
@@ -189,7 +198,7 @@
     byId('unit-progress').hidden = !c;
     byId('unit-progress').value = c ? c.elapsed / c.duration : 0;
     text('unit-ready', c ? '采样剩余 ' + Math.max(0, c.duration - c.elapsed).toFixed(1) + ' s'
-      : energized ? (prompt || '工况可记录。') : '接入试验回路后上电。');
+      : energized ? (prompt || '工况可记录。') : connected ? '接线就绪，可以上电。' : '请先到接线台完成各组连线。');
     if (session.test === 'slip') drawTrace(session);
     if (session.test === 'strobe') {
       const degrees = energized && n > 100 && !motion.matches ? -session.dynamics.angle * 90 / Math.PI : 0;
@@ -417,7 +426,7 @@
     const key = input.dataset.knob;
     if (!key) return;
     const session = currentSession();
-    session.control(key, input.tagName === 'SELECT' ? Number(input.value) : input.valueAsNumber);
+    session.control(key, input.valueAsNumber);
     syncKnob(key, session);
     renderLive();
   });
@@ -425,7 +434,17 @@
     yIndex = Number(event.target.value);
     drawSeries(currentSession());
   });
-  activateButton('unit-wire', 'wire');
+  document.querySelectorAll('[data-unit-view]').forEach(tab => {
+    tab.addEventListener('click', () => setUnitView(tab.dataset.unitView));
+  });
+  byId('unit-wire-next').addEventListener('click', () => {
+    setUnitView('run');
+    byId('unit-tab-run').focus();
+  });
+  byId('unit-back-wire').addEventListener('click', () => {
+    setUnitView('wire');
+    byId('unit-tab-wire').focus();
+  });
   activateButton('unit-power', 'power');
   activateButton('unit-capture', 'capture');
   activateButton('unit-undo', 'undo');
@@ -440,9 +459,16 @@
   byId('overview-open').addEventListener('click', () => ui.overview(active));
   ui.steps(byId('unit-steps'), false, step => {
     const session = currentSession();
-    assist.skip(session, step);
+    const done = assist.skip(session, step);
     for (const key of Object.keys(session.controls)) syncKnob(key, session);
-    renderLive();
+    wiringPanel.refresh();
+    if (step === 'connect') {
+      setUnitView('wire');
+      wiringPanel.notice(done ? '示范接线已接通。可前往操作台。' : session.feedback, done ? 'ok' : 'warn');
+      renderLive();
+    } else {
+      setUnitView('run');
+    }
   });
   const generateButton = byId('unit-generate');
   generateButton.addEventListener('click', () => {

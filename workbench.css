@@ -27,6 +27,9 @@
 .unit-panel p + p { margin-top: 6px; }
 .unit-grid > .panel { min-height: 100%; }
 .unit-panel .guidance { margin-top: 8px; color: #c1d0d0; font-size: .9375rem; }
+.unit-wiring .wire-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: .875rem; }
+.unit-wiring .wire-selector select { width: auto; }
+.unit-wiring .jack:disabled { cursor: default; opacity: .65; }
 .unit-circuit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 12px 0; padding: 10px; background: #10191c; border: 1px solid #2a3b3e; border-radius: 8px; }
 .unit-circuit span { position: relative; display: grid; min-height: 47px; align-content: center; text-align: center; padding: 4px 5px; border: 1px solid #3d5054; border-radius: 5px; color: #cbd7d7; background: #1c2a2e; font-size: .875rem; line-height: 1.28; }
 .unit-circuit span:not(:last-child)::after { content: ""; position: absolute; inset: 50% auto auto calc(100% + 1px); width: 9px; height: 2px; background: #4b5b5d; }

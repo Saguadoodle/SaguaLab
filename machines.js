@@ -280,7 +280,7 @@
 
   function polarityTest(controls, dynamic, env) {
     const u = dynamic.energized ? dynamic.voltage * (1 + env.voltageDrift) : 0;
-    const ratio = Boolean(controls.reversed) === (controls.pair === 1) ? 0.42 : 0;
+    const ratio = controls.reversed ? 0 : 0.42;
     const leakage = ratio === 0 ? u * env.variation * (0.0035 + 0.0008 * Math.sin(env.seed)) : 0;
     return {
       u: sensed(u, env, 1, 1),

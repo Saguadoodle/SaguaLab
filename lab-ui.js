@@ -49,7 +49,7 @@
   };
 
   const commonSteps = [
-    ['connect', '接入回路'], ['power', '接通电源'], ['tune', '建立工况'], ['record', '测量记录'], ['stop', '停机归零']
+    ['connect', '端子接线'], ['power', '接通电源'], ['tune', '建立工况'], ['record', '测量记录'], ['stop', '停机归零']
   ];
   const gridSteps = [
     ['connect', '检查接线'], ['power', '起动机组'], ['sync', '同期合闸'], ['p', '有功调节'], ['q', '励磁调节'], ['stop', '解列停机']

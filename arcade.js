@@ -44,7 +44,7 @@
     for (const button of generators) button.hidden = false;
     status.textContent = generators.some(button => button.disabled)
       ? '部分实验的生成模块加载失败，请刷新页面后重新解锁。'
-      : '开挂模式已解锁。关闭面板，在实验记录区生成一组演示数据。';
+      : '开挂模式已解锁。关闭面板，在「操作与记录」或实验六的「数据记录」中生成演示数据。';
   }
 
   controller.addEventListener('click', event => {

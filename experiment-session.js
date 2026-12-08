@@ -4,6 +4,7 @@
   const machine = globalThis.MachineLab;
   const { generator } = machine;
   const { labs, windingNames } = globalThis.MachineLabSettings;
+  const wiring = globalThis.MachineExperimentWiring;
   const shaftTests = new Set(['open', 'short', 'inductive', 'external1', 'external08', 'regulate', 'slip', 'negative', 'zero', 'noLoad', 'load', 'strobe']);
   const sourceLimits = {
     short: 1.3 * generator.current, negative: 0.59 * generator.current, zero: 1.14 * generator.current,
@@ -21,10 +22,20 @@
       this.realism = 0;
       this.test = labs[lab].first;
       this.dynamics = machine.initialDynamics();
-      this.stations = Object.fromEntries(Object.entries(labs[lab].tests).map(([key, spec]) => [
-        key,
-        { controls: Object.fromEntries(spec.controls.map(control => [control.key, control.initial])), rows: [], connected: false }
-      ]));
+      this.stations = Object.fromEntries(Object.entries(labs[lab].tests).map(([key, spec]) => {
+        const groups = Object.entries(wiring.layouts[lab][key].groups);
+        return [key, {
+          controls: Object.fromEntries(spec.controls.map(control => [control.key, control.initial])),
+          rows: [],
+          wiring: {
+            leads: Object.fromEntries(groups.map(([name]) => [name, []])),
+            positions: Object.fromEntries(groups.filter(([, group]) => group.selector)
+              .map(([name, group]) => [name, group.selector.options[0]]))
+          },
+          wireHistory: [],
+          connection: null
+        }];
+      }));
       this.feedback = '';
       this.tone = '';
       this.collection = null;
@@ -36,6 +47,11 @@
     get spec() { return labs[this.lab].tests[this.test]; }
     get station() { return this.stations[this.test]; }
     get controls() { return this.station.controls; }
+    get wiringLayout() { return wiring.layouts[this.lab][this.test]; }
+    get canWire() { return !this.dynamics.energized && this.dynamics.n <= 5; }
+    get connection() {
+      return this.station.connection ??= wiring.evaluate(this.wiringLayout, this.station.wiring);
+    }
 
     notify(message, tone = '') {
       this.feedback = message;
@@ -66,13 +82,8 @@
 
     control(key, raw) {
       const spec = this.spec.controls.find(item => item.key === key);
-      if (!spec || !Number.isFinite(raw)) return false;
-      if (spec.options && (this.dynamics.energized || this.dynamics.n > 5)) {
-        return this.notify('请先断电并等转子停稳，再切换接线。', 'warn');
-      }
-      const value = spec.options
-        ? machine.limit(Math.round(raw), 0, spec.options.length - 1)
-        : machine.rounded(machine.limit(spec.min + Math.round((raw - spec.min) / spec.step) * spec.step, spec.min, spec.max), 5);
+      if (!spec || spec.options || !Number.isFinite(raw)) return false;
+      const value = machine.rounded(machine.limit(spec.min + Math.round((raw - spec.min) / spec.step) * spec.step, spec.min, spec.max), 5);
       if (this.controls[key] === value) return true;
       this.controls[key] = value;
       this.dynamics.settling = 0.7;
@@ -80,11 +91,40 @@
       return true;
     }
 
-    wire() {
-      if (this.dynamics.energized || this.dynamics.n > 5) return this.notify('请先断电并等转子停稳，再操作回路。', 'warn');
-      this.station.connected = !this.station.connected;
-      this.notify(this.station.connected ? '回路已接入，可以上电。' : '回路已断开。', this.station.connected ? 'ok' : '');
+    changeWiring(next, remember = true) {
+      if (!this.canWire) return this.notify('请先断电并等转子停稳，再改线。', 'warn');
+      const station = this.station;
+      if (remember) {
+        station.wireHistory.push(station.wiring);
+        if (station.wireHistory.length > 100) station.wireHistory.shift();
+      }
+      station.wiring = next;
+      station.connection = null;
+      for (const group of Object.values(this.connection.groups)) {
+        if (group.ready) Object.assign(this.controls, group.variant.settings);
+      }
       return true;
+    }
+
+    setLeads(key, leads) {
+      const current = this.station.wiring;
+      return this.changeWiring({ ...current, leads: { ...current.leads, [key]: leads } });
+    }
+
+    setSwitch(key, position) {
+      const current = this.station.wiring;
+      return this.changeWiring({ ...current, positions: { ...current.positions, [key]: position } });
+    }
+
+    undoWiring() {
+      const previous = this.station.wireHistory.at(-1);
+      if (!previous || !this.changeWiring(previous, false)) return false;
+      this.station.wireHistory.pop();
+      return true;
+    }
+
+    wireExample(settings = {}) {
+      return this.changeWiring(wiring.example(this.wiringLayout, { ...this.controls, ...settings }));
     }
 
     power() {
@@ -94,7 +134,7 @@
         this.cancelCapture(shaftTests.has(this.test) ? '电源已断开，机组正在减速。' : '电源已断开。', 'ok');
         return true;
       }
-      if (!this.station.connected) return this.notify('先接入本项试验的回路。', 'warn');
+      if (!this.connection.ready) return this.notify('请先在接线台接通各组回路，并核对开关位置。', 'warn');
       if (this.dynamics.n > 5) return this.notify('转子仍在减速，请等它停稳。', 'warn');
       if (['voltage', 'field', 'dc', 'load'].some(key => (this.controls[key] ?? 0) > 0)) {
         return this.notify('上电前请将调压、励磁、直流注入和负载中可用的旋钮归零。', 'warn');
@@ -128,7 +168,7 @@
 
     guard(reading) {
       const { test, controls: c, dynamics: d } = this;
-      if (!d.energized) return '接入回路并上电后再记录。';
+      if (!d.energized) return '完成接线并上电后再记录。';
       if (d.settling > 0.04 || (shaftTests.has(test) && this.lastSpeedRate > 3)) return '等待转速和读数基本稳定。';
       if (test === 'dc') return reading.idc >= 0.01 ? '' : '将小电流调到 0.010 A 以上再测量。';
       if (test === 'polarity') return reading.u >= 79.5 && reading.u <= 101 ? '' : '将单相电压调至 80–100 V。';

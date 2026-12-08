@@ -295,8 +295,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261208.3">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261208.3">
+<link rel="stylesheet" href="./workbench.css?v=20261208.4">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261208.4">
 </head>
 <body>
 <header class="top workbench-top">
@@ -339,15 +339,78 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
       <ol class="step-rail" id="unit-steps"></ol>
     </details>
 
+    <nav class="tabs" role="tablist" aria-label="试验工作区">
+      <button class="tab" type="button" role="tab" id="unit-tab-wire" data-unit-view="wire" aria-controls="unit-view-wire" aria-selected="true">接线台</button>
+      <button class="tab" type="button" role="tab" id="unit-tab-run" data-unit-view="run" aria-controls="unit-view-run" aria-selected="false" tabindex="-1">操作与记录</button>
+    </nav>
+    <section id="unit-view-wire" role="tabpanel" aria-labelledby="unit-tab-wire">
+      <div class="wire-layout unit-wiring">
+        <section class="panel" aria-labelledby="unit-wire-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="unit-wire-title">端子接线台</h2>
+              <p class="fine">依次点两个端子接线，再点同一对可拔除。</p>
+            </div>
+          </div>
+          <div class="subtabs" id="unit-wire-tabs" role="tablist" aria-label="接线分组"></div>
+          <div id="unit-wire-group" role="tabpanel">
+            <div class="wire-scroll" id="unit-wire-scroll" tabindex="0" aria-label="端子区，可横向滚动">
+              <div class="wire-board" id="unit-wire-board"><canvas class="wire-layer" aria-hidden="true"></canvas></div>
+            </div>
+            <div class="wire-toolbar">
+              <div class="wire-colors" id="unit-wire-colors" role="group" aria-label="导线颜色">
+                <span>导线颜色</span>
+                <button class="wire-color" type="button" data-wire-color="red" aria-label="红线" aria-pressed="true"><span></span>红</button>
+                <button class="wire-color" type="button" data-wire-color="yellow" aria-label="黄线" aria-pressed="false"><span></span>黄</button>
+                <button class="wire-color" type="button" data-wire-color="blue" aria-label="蓝线" aria-pressed="false"><span></span>蓝</button>
+                <button class="wire-color" type="button" data-wire-color="green" aria-label="绿线" aria-pressed="false"><span></span>绿</button>
+                <button class="wire-color" type="button" data-wire-color="black" aria-label="黑线" aria-pressed="false"><span></span>黑</button>
+              </div>
+              <label class="wire-selector" id="unit-wire-switch" hidden>
+                <span></span>
+                <select class="unit-select" id="unit-wire-position"></select>
+              </label>
+              <p class="selection fine" id="unit-wire-selection" aria-live="polite"></p>
+              <div class="actions">
+                <button class="btn quiet" id="unit-wire-undo" type="button">撤销上一步</button>
+                <button class="btn quiet" id="unit-wire-clear" type="button">清空本组</button>
+              </div>
+              <details>
+                <summary>本组已接导线</summary>
+                <ul class="route-list" id="unit-wire-list"></ul>
+              </details>
+            </div>
+          </div>
+        </section>
+        <aside class="panel side" aria-labelledby="unit-check-title">
+          <h2 id="unit-check-title">接线检查</h2>
+          <p class="fine" id="unit-wiring-reference"></p>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="unit-wire-progress"></div></div>
+          <p class="fine progress-label" id="unit-wire-count"></p>
+          <div class="group-list" id="unit-wire-groups"></div>
+          <button class="btn wide" id="unit-wire-check" type="button">检查接线</button>
+          <button class="btn primary wide" id="unit-wire-next" type="button">前往操作台</button>
+          <p class="notice" id="unit-wire-feedback" role="status"></p>
+          <button class="btn wide quiet" id="unit-wire-example" type="button">接入示范线</button>
+          <details id="unit-wire-guide">
+            <summary>查看本组接线表</summary>
+            <p class="wire-notes fine" id="unit-wire-notes"></p>
+            <ul class="route-list" id="unit-wire-routes"></ul>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <div id="unit-view-run" role="tabpanel" aria-labelledby="unit-tab-run" hidden>
     <div class="unit-grid">
       <section class="panel unit-panel" aria-labelledby="unit-circuit-heading">
         <h2 id="unit-circuit-heading">回路与调节</h2>
         <p class="fine" id="unit-rating"></p>
         <div class="unit-circuit" id="unit-circuit" aria-label="回路器件"></div>
         <div class="actions">
-          <button class="btn" id="unit-wire" type="button">接入回路</button>
           <button class="btn primary" id="unit-power" type="button">上电</button>
           <button class="btn quiet" id="unit-zero" type="button">旋钮归零</button>
+          <button class="btn quiet" id="unit-back-wire" type="button">返回接线台</button>
         </div>
         <div class="unit-knobs" id="unit-knobs"></div>
         <p class="guidance" id="unit-instruction"></p>
@@ -395,6 +458,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         <canvas class="unit-graph" id="unit-plot" role="img" hidden></canvas>
         <div class="legend" id="unit-legend" hidden></div>
       </section>
+    </div>
     </div>
     <footer class="site-foot">虚拟装置的额定值与测量结果用于电机学练习。</footer>
   </section>
@@ -664,7 +728,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
 <dialog id="unit-help-dialog" aria-labelledby="unit-help-title">
   <div class="panel-head"><h2 id="unit-help-title"></h2><form method="dialog"><button class="btn quiet">关闭</button></form></div>
   <ol id="unit-help-body">
-    <li>选定试验回路，确认适用的电源、绕组接法和测量仪表。</li>
+    <li>在接线台逐端子接好当前分项的各组回路，再检查导线和开关位置。</li>
     <li>将相关旋钮归零，接入回路并上电。</li>
     <li id="unit-help-instruction"></li>
     <li>按「记录读数」采点。试验结束后断电并将电源和负载旋钮归零。</li>
@@ -703,9 +767,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261208.3"></script>
-<script src="./excel.js?v=20261208.3"></script>
-<script src="./lab-ui.js?v=20261208.3"></script>
+<script src="./machines.js?v=20261208.4"></script>
+<script src="./excel.js?v=20261208.4"></script>
+<script src="./lab-ui.js?v=20261208.4"></script>
+<script src="./wiring.js?v=20261208.4"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -760,10 +825,8 @@ const wrap = angle => (angle + 540) % 360 - 180;
 const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 const phaseOffsets = [0, -120, 120];
 const crossPhases = [0, 2, 1];
-const wireColors = {
-  red: '#f0646b', yellow: '#f2cb61', blue: '#5ba6ee', green: '#65cc8b', black: '#101114'
-};
-const terminalColors = { a: 'red', b: 'yellow', c: 'blue', neutral: 'black', dc: 'red', return: 'black', field: 'green' };
+const wireUi = globalThis.MachineLabWiring;
+const { terminalColors, nodeMap, canvasSurface } = wireUi;
 let selectedWireColor = 'red';
 
 const terminalNames = new Map();
@@ -927,20 +990,6 @@ let checked = false;
 let lampDisplay = [0, 0, 0];
 let wiring;
 
-function nodeMap(pairs) {
-  const nodes = new Map();
-  function node(port) {
-    if (!nodes.has(port)) nodes.set(port, port);
-    const parent = nodes.get(port);
-    if (parent === port) return port;
-    const root = node(parent);
-    nodes.set(port, root);
-    return root;
-  }
-  for (const [a, b] of pairs) nodes.set(node(a), node(b));
-  return node;
-}
-
 const mainVariants = permutations.flatMap(grid =>
   permutations.map(gen => {
     const pairs = mainPairs(grid, gen);
@@ -954,19 +1003,8 @@ const connectVariants = Object.fromEntries(circuitKeys.slice(1).map(key => {
 connectVariants.main = mainVariants;
 
 function checkGroup(key) {
-  const wires = bench.wires[key];
-  const actual = nodeMap(wires);
-  let best;
-  for (const variant of connectVariants[key]) {
-    const bad = wires.map(([a, b], index) => variant.expected(a) === variant.expected(b) ? -1 : index)
-      .filter(index => index !== -1);
-    const matched = variant.pairs.filter(([a, b]) => actual(a) === actual(b)).length;
-    const score = matched - 2 * bad.length;
-    if (!best || score > best.score) {
-      best = { matched, bad, score, grid: variant.grid, gen: variant.gen };
-    }
-  }
-  return { ...best, actual, valid: best.matched === circuits[key].pairs.length && best.bad.length === 0 };
+  const { variant, ...result } = wireUi.checkConnections(bench.wires[key], connectVariants[key]);
+  return { ...result, grid: variant.grid, gen: variant.gen };
 }
 
 function evaluateWiring() {
@@ -1091,82 +1129,13 @@ function switchCircuit(key) {
   updateWiring();
 }
 
-function jackElement(terminal, position) {
-  if (!terminal) return document.createElement('span');
-  const [id, label, color] = terminal;
-  const button = document.createElement('button');
-  button.className = 'jack ' + position;
-  button.type = 'button';
-  button.dataset.terminal = id;
-  button.style.setProperty('--terminal', wireColors[terminalColors[color]]);
-  button.setAttribute('aria-label', terminalNames.get(id));
-  button.title = terminalNames.get(id);
-  const socket = document.createElement('span');
-  socket.className = 'socket';
-  socket.setAttribute('aria-hidden', 'true');
-  button.append(socket, label);
-  return button;
-}
-
 function renderBoard() {
-  const board = byId('wire-board');
-  const spec = circuits[circuit];
-  board.querySelectorAll('.rack').forEach(rack => rack.remove());
-  board.style.setProperty('--columns', spec.racks.length);
-  board.style.setProperty('--board-width', spec.racks.length === 4 ? '675px' : '525px');
-  for (const rackSpec of spec.racks) {
-    const rack = document.createElement('div');
-    rack.className = 'rack';
-    for (const { code, title, rows } of rackSpec) {
-      const device = document.createElement('section');
-      device.className = 'module';
-      const header = document.createElement('div');
-      header.className = 'module-title';
-      const model = document.createElement('strong');
-      model.textContent = code;
-      header.append(model, title);
-      const body = document.createElement('div');
-      body.className = 'module-body';
-      for (const [left, right] of rows) {
-        const row = document.createElement('div');
-        row.className = 'jack-row';
-        row.append(jackElement(left, 'left'), jackElement(right, 'right'));
-        body.append(row);
-      }
-      device.append(header, body);
-      rack.append(device);
-    }
-    board.append(rack);
-  }
+  wireUi.renderBoard(byId('wire-board'), circuits[circuit].racks, id => terminalNames.get(id));
   byId('wire-scroll').scrollLeft = 0;
 }
 
-function routeText(a, b) {
-  return terminalNames.get(a) + ' ↔ ' + terminalNames.get(b);
-}
-
-function routeItem(a, b, { connected = false, bad = false, index = null } = {}) {
-  const row = document.createElement('li');
-  const label = document.createElement('span');
-  label.textContent = routeText(a, b);
-  row.append(label);
-  if (connected) row.className = 'done';
-  if (bad) row.className = 'bad';
-  if (index !== null) {
-    const button = document.createElement('button');
-    button.className = 'btn quiet remove';
-    button.type = 'button';
-    button.textContent = '拔除';
-    button.dataset.remove = index;
-    button.setAttribute('aria-label', '拔除 ' + label.textContent);
-    row.append(button);
-  } else if (connected) {
-    const mark = document.createElement('span');
-    mark.setAttribute('aria-label', '已接通');
-    mark.textContent = '✓';
-    row.append(mark);
-  }
-  return row;
+function routeItem(a, b, options) {
+  return wireUi.routeItem(terminalNames.get(a) + ' ↔ ' + terminalNames.get(b), options);
 }
 
 function updateWiring() {
@@ -1174,7 +1143,6 @@ function updateWiring() {
   const wires = bench.wires[circuit];
   const spec = circuits[circuit];
   const result = wiring.groups[circuit];
-  const terminals = new Set(wires.flatMap(([a, b]) => [a, b]));
   const selected = byId('selection');
   if (selectedTerminal) {
     const name = document.createElement('strong');
@@ -1186,10 +1154,7 @@ function updateWiring() {
     selected.textContent = '改线前请停机断电。';
   }
 
-  byId('wire-board').querySelectorAll('[data-terminal]').forEach(button => {
-    button.classList.toggle('connected', terminals.has(button.dataset.terminal));
-    button.setAttribute('aria-pressed', button.dataset.terminal === selectedTerminal);
-  });
+  wireUi.updateJacks(byId('wire-board'), wires, selectedTerminal);
   for (const key of circuitKeys) {
     const row = byId('group-' + key);
     const value = wiring.groups[key];
@@ -1237,60 +1202,9 @@ function wireCheck() {
   drawWires();
 }
 
-function canvasSurface(canvas) {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  if (!width || !height) return null;
-  const scale = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelsWide = Math.round(width * scale);
-  const pixelsHigh = Math.round(height * scale);
-  if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
-    canvas.width = pixelsWide;
-    canvas.height = pixelsHigh;
-  }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  return { ctx, width, height };
-}
-
 function drawWires() {
-  const canvas = byId('wire-layer');
-  const surface = canvasSurface(canvas);
-  if (!surface) return;
-  const { ctx } = surface;
-  const origin = canvas.getBoundingClientRect();
-  const points = new Map();
-  byId('wire-board').querySelectorAll('[data-terminal]').forEach(button => {
-    const rect = button.querySelector('.socket').getBoundingClientRect();
-    points.set(button.dataset.terminal, {
-      x: rect.left - origin.left + rect.width / 2,
-      y: rect.top - origin.top + rect.height / 2,
-      side: button.classList.contains('right') ? 1 : -1
-    });
-  });
-  ctx.lineCap = 'round';
   const result = wiring.groups[circuit];
-  bench.wires[circuit].forEach(([a, b, color = 'black'], index) => {
-    const start = points.get(a);
-    const end = points.get(b);
-    if (!start || !end) return;
-    const bad = checked && result.bad.includes(index);
-    const reach = clamp(Math.abs(end.x - start.x) * .44, 22, 138);
-    const slack = 9 + (index % 4) * 7;
-    ctx.beginPath();
-    ctx.moveTo(start.x, start.y);
-    ctx.bezierCurveTo(start.x + start.side * reach, start.y + slack,
-      end.x + end.side * reach, end.y + slack, end.x, end.y);
-    ctx.setLineDash([]);
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = color === 'black' ? '#a1a2a8' : '#101114';
-    ctx.stroke();
-    ctx.setLineDash(bad ? [5, 4] : []);
-    ctx.lineWidth = a === selectedTerminal || b === selectedTerminal ? 3 : 2;
-    ctx.strokeStyle = bad ? '#ff9e92' : wireColors[color];
-    ctx.stroke();
-  });
+  wireUi.drawWires(byId('wire-board'), bench.wires[circuit], selectedTerminal, checked ? result.bad : []);
 }
 
 const ratedField = 24 / (rotorResistance + 75);
@@ -2359,10 +2273,12 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261208.3"></script>
-<script src="./experiment-session.js?v=20261208.3"></script>
-<script src="./lab-assist.js?v=20261208.3"></script>
-<script src="./workbench.js?v=20261208.3"></script>
-<script src="./arcade.js?v=20261208.3"></script>
+<script src="./experiment-settings.js?v=20261208.4"></script>
+<script src="./experiment-wiring.js?v=20261208.4"></script>
+<script src="./experiment-session.js?v=20261208.4"></script>
+<script src="./lab-assist.js?v=20261208.4"></script>
+<script src="./unit-wiring.js?v=20261208.4"></script>
+<script src="./workbench.js?v=20261208.4"></script>
+<script src="./arcade.js?v=20261208.4"></script>
 </body>
 </html>

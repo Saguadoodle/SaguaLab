@@ -20,9 +20,9 @@
   }
 
   function connect(session) {
-    if (session.station.connected) return true;
+    if (session.connection.ready) return true;
     if (session.dynamics.n > 5) steady(session);
-    return session.wire();
+    return session.wireExample();
   }
 
   function power(session) {
@@ -74,8 +74,8 @@
     if ((pair !== undefined && pair !== session.controls.pair) ||
         (reversed !== undefined && reversed !== session.controls.reversed)) {
       stop(session);
-      if (pair !== undefined) session.control('pair', pair);
-      if (reversed !== undefined) session.control('reversed', reversed);
+      const settings = Object.fromEntries(Object.entries({ pair, reversed }).filter(([, value]) => value !== undefined));
+      if (!session.wireExample(settings)) return false;
     }
     if (!power(session)) return false;
     const first = external.has(session.test) && session.station.rows.find(row => row.realism === session.realism && row.source !== generatedSource);
