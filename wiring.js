@@ -4,7 +4,11 @@
   const colors = {
     red: '#f0646b', yellow: '#f2cb61', blue: '#5ba6ee', green: '#65cc8b', black: '#101114'
   };
-  const terminalColors = { a: 'red', b: 'yellow', c: 'blue', neutral: 'black', dc: 'red', return: 'black', field: 'green' };
+  const terminalColors = { a: 'red', b: 'yellow', c: 'blue', neutral: 'black', dc: 'red', return: 'black', field: 'green', blue: 'blue' };
+  const wattVoltageRows = [
+    [['wcv', 'U2 ★', 'c'], ['wav', 'U1 ★', 'a']],
+    [['w-u2-blue', 'U2 蓝孔', 'blue'], ['w-u1-blue', 'U1 蓝孔', 'blue']]
+  ];
 
   function nodeMap(pairs) {
     const nodes = new Map();
@@ -175,6 +179,6 @@
   }
 
   globalThis.MachineLabWiring = Object.freeze({
-    colors, terminalColors, nodeMap, checkConnections, renderBoard, updateJacks, routeItem, canvasSurface, drawWires
+    colors, terminalColors, wattVoltageRows, nodeMap, checkConnections, renderBoard, updateJacks, routeItem, canvasSurface, drawWires
   });
 })();

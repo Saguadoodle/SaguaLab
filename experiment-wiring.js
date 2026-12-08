@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { nodeMap, checkConnections, terminalColors } = globalThis.MachineLabWiring;
+  const { nodeMap, checkConnections, terminalColors, wattVoltageRows } = globalThis.MachineLabWiring;
   const phases = ['a', 'b', 'c'];
   const heads = ['ga', 'gb', 'gc'];
   const tails = ['gx', 'gy', 'gz'];
@@ -36,12 +36,11 @@
   const wattRows = [
     [['wai', 'Ⅰ I★', 'a'], ['wao', 'Ⅰ I', 'a']],
     [['wci', 'Ⅱ I★', 'c'], ['wco', 'Ⅱ I', 'c']],
-    [['wav', 'Ⅰ U★', 'a'], ['wcv', 'Ⅱ U★', 'c']],
-    [['wcommon', 'U 公共', 'b'], null]
+    ...wattVoltageRows
   ];
   const watts = device('D34-3', '两瓦特表', wattRows);
   const singleWatt = device('D34-3', '单相功率表', [
-    wattRows[0], [wattRows[2][0], ['wcommon', 'U 公共', 'neutral']]
+    wattRows[0], ...wattVoltageRows.map(([, port]) => [null, port])
   ]);
   const acCurrent = terminalPair('D32', '定子电流表', 'i', ['进', '出'], 'a');
   const acVoltage = terminalPair('D33', '单相电压表', 'voltage', ['1', '2'], 'a');
@@ -168,14 +167,14 @@
       pairs: [
         ...star, ['u', 'wai'], ['v', 'i1'], ['w', 'wci'],
         ['wao', heads[order[0]]], ['i2', heads[order[1]]], ['wco', heads[order[2]]],
-        ['u', 'wav'], ['w', 'wcv'], ['v', 'wcommon'], ['u', 'vw1'], ['w', 'vw2'],
+        ['u', 'wav'], ['w', 'wcv'], ['v', 'w-u1-blue'], ['v', 'w-u2-blue'], ['u', 'vw1'], ['w', 'vw2'],
         ...(reverse ? [] : [['wai', 'wao'], ['wci', 'wco']])
       ]
     }));
     const note = reverse
-      ? '由图 7-1 改接。对调任意两相，保留两只瓦特表串入 U、W 链路，拆除电流线圈旁路线。两表电压公共端接 V 链路。'
+      ? '由图 7-1 改接。对调任意两相，保留两只瓦特表串入 U、W 链路，拆除电流线圈旁路线。'
       : '按图 7-1 接成正相序 Y 接。电流表串在 V 链路，V₁ 跨 U、W。两个瓦特表的电流线圈各用一根旁路线短接。';
-    return group('GS 三相测量', note, [[ac, voltmeter], [watts, bCurrent], [gs]], variants);
+    return group('GS 三相测量', note + 'U1 和 U2 的蓝孔分别接 V。', [[ac, voltmeter], [watts, bCurrent], [gs]], variants);
   }
 
   function rotorSwitch(reverse) {
@@ -197,13 +196,13 @@
 
   const singlePhaseMeterPairs = [
     ['u', 'wai'], ['u', 'wav'], ['wao', 'i1'], ['u', 'voltage1'],
-    ['n', 'wcommon'], ['n', 'voltage2']
+    ['n', 'w-u1-blue'], ['n', 'voltage2']
   ];
-  const zeroSequence = group('零序单相测量', '按图 7-2。三相绕组顺次首尾相接，X 接 B、Y 接 C，经电流表、功率表接至 U、N。', [
+  const zeroSequence = group('零序单相测量', '按图 7-2。三相绕组顺次首尾相接，X 接 B、Y 接 C，经电流表、功率表接至 U、N。功率表 U1 的蓝孔接 N。', [
     [singleAC, acVoltage], [singleWatt, acCurrent], [gs]
   ], fixed([...singlePhaseMeterPairs, ['i2', 'ga'], ['gx', 'gb'], ['gy', 'gc'], ['gz', 'n']]));
   const rotorShort = group('GS 励磁短接', '按图 7-2，用跳线闭合 GS 励磁绕组。', [[rotor]], fixed([['gf+', 'gf-']]));
-  const standstill = group('定子两相测量', '按图 7-3 接成 Y。任取两相首端接入单相回路，第三相首端留空。两相串联测量，MG 保持停止。', [
+  const standstill = group('定子两相测量', '按图 7-3 接成 Y。任取两相首端接入单相回路，第三相首端留空。两相串联测量，功率表 U1 的蓝孔接 N。MG 保持停止。', [
     [singleAC, acVoltage], [singleWatt, acCurrent], [gs]
   ], [...positive, ...negative].map(([a, b]) => ({
     pairs: [...star, ...singlePhaseMeterPairs, ['i2', heads[a]], [heads[b], 'n']]
@@ -213,10 +212,10 @@
   ], fixed([['gf+', 'if1'], ['if2', 'gf-']]));
 
   function motorMain(note) {
-    return group('DJ16 三相主回路', note, [[ac, lineVoltage], [watts], [current, motor]], fixed([
+    return group('DJ16 三相主回路', note + 'U1 和 U2 的蓝孔分别接 V。', [[ac, lineVoltage], [watts], [current, motor]], fixed([
       ...delta, ...lineVoltagePairs(['u', 'v', 'w']),
       ['u', 'wai'], ['v', 'bi'], ['w', 'wci'], ['wao', 'ai'], ['wco', 'ci'],
-      ['ao', 'ga'], ['bo', 'gb'], ['co', 'gc'], ['u', 'wav'], ['w', 'wcv'], ['v', 'wcommon']
+      ['ao', 'ga'], ['bo', 'gb'], ['co', 'gc'], ['u', 'wav'], ['w', 'wcv'], ['v', 'w-u1-blue'], ['v', 'w-u2-blue']
     ]));
   }
 
@@ -278,9 +277,9 @@
       strobe: motorLayout('主回路参考图 8-1，DJ16 接成 Δ。控制屏日光灯和同轴测速在仿真台已接好。'),
       dc: { reference: '补充练习 · 伏安法', groups: { resistance: voltAmpResistance(motor) } },
       polarity: { reference: '补充练习 · 感应电压法', groups: { polarity: motorPolarity() } },
-      noLoad: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表，两表电压公共端接 V。DJ23 不接入空载回路。'),
+      noLoad: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表。DJ23 不接入空载回路。'),
       locked: motorLayout('测量回路同图 8-1，仍接成 Δ。仿真台已锁定转子，本分项使用三相低压给定。'),
-      load: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表，两表电压公共端接 V，再接同轴 DJ23 的测功回路。', true)
+      load: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表，再接同轴 DJ23 的测功回路。', true)
     }
   };
 

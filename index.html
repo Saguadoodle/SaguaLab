@@ -295,8 +295,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261208.4">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261208.4">
+<link rel="stylesheet" href="./workbench.css?v=20261208.5">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261208.5">
 </head>
 <body>
 <header class="top workbench-top">
@@ -522,7 +522,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         <h2 id="wire-check-title">接线检查</h2>
         <p class="fine">四组回路接好后可上电。相序请在操作台用灯光判断。</p>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="wire-progress"></div></div>
-        <p class="fine progress-label" id="wire-count">0 / 46 处连接已接通</p>
+        <p class="fine progress-label" id="wire-count">0 / 47 处连接已接通</p>
         <div class="group-list" id="group-list"></div>
         <button class="btn wide" id="wire-check" type="button">检查接线</button>
         <button class="btn primary wide" type="button" data-go="live">前往操作台</button>
@@ -767,10 +767,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261208.4"></script>
-<script src="./excel.js?v=20261208.4"></script>
-<script src="./lab-ui.js?v=20261208.4"></script>
-<script src="./wiring.js?v=20261208.4"></script>
+<script src="./machines.js?v=20261208.5"></script>
+<script src="./excel.js?v=20261208.5"></script>
+<script src="./lab-ui.js?v=20261208.5"></script>
+<script src="./wiring.js?v=20261208.5"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -826,7 +826,7 @@ const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2,
 const phaseOffsets = [0, -120, 120];
 const crossPhases = [0, 2, 1];
 const wireUi = globalThis.MachineLabWiring;
-const { terminalColors, nodeMap, canvasSurface } = wireUi;
+const { terminalColors, wattVoltageRows, nodeMap, canvasSurface } = wireUi;
 let selectedWireColor = 'red';
 
 const terminalNames = new Map();
@@ -865,8 +865,7 @@ const currentModule = moduleSpec('D32', '三相电流表', [
 const wattModule = moduleSpec('D34-3', '两瓦特表', [
   [['wai', 'Ⅰ I', 'a'], ['wao', 'Ⅰ I★', 'a']],
   [['wci', 'Ⅱ I', 'c'], ['wco', 'Ⅱ I★', 'c']],
-  [['wav', 'Ⅰ U★', 'a'], ['wcv', 'Ⅱ U★', 'c']],
-  [['wcom', 'U 公共', 'b'], null]
+  ...wattVoltageRows
 ]);
 const armModule = moduleSpec('DJ18', 'GS 定子绕组', [
   [['ga', 'A', 'a'], ['gx', 'X', 'neutral']],
@@ -893,7 +892,7 @@ function mainPairs(gridOrder, genOrder) {
     ['sa', 'ai'], ['sb', 'bi'], ['sc', 'ci'],
     ['ao', 'wai'], ['wao', genTerminals[genOrder[0]]],
     ['bo', genTerminals[genOrder[1]]], ['co', 'wci'], ['wco', genTerminals[genOrder[2]]],
-    ['wao', 'wav'], ['wco', 'wcv'], ['bo', 'wcom'], ['wao', 'v2a'], ['bo', 'v2b'],
+    ['wao', 'wav'], ['wco', 'wcv'], ['bo', 'w-u1-blue'], ['bo', 'w-u2-blue'], ['wao', 'v2a'], ['bo', 'v2b'],
     ['gx', 'gy'], ['gy', 'gz']
   ];
 }
@@ -901,7 +900,7 @@ function mainPairs(gridOrder, genOrder) {
 const circuits = {
   main: {
     label: '三相主回路',
-    note: 'V₁ 接 U、V。V₂ 接机侧 A、B 链路。三只电流表串联，两瓦特表电流端串入 A、C 链路，电压端以 B 链路为公共端。X、Y、Z 接成星点。接线表列出标准相序。',
+    note: 'V₁ 接 U、V。V₂ 接机侧 A、B 链路。三只电流表串联，两瓦特表电流端串入 A、C 链路。0～450 V 的两个蓝孔（右 U1、左 U2，均无 ★）分别接到机侧 B 链路，即 D32「B 出」。X、Y、Z 接成星点。接线表列出标准相序。',
     racks: [[sourceModule, v1Module], [switchModule, v2Module], [currentModule, wattModule], [armModule]],
     pairs: mainPairs(permutations[0], permutations[0])
   },
@@ -2273,12 +2272,12 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261208.4"></script>
-<script src="./experiment-wiring.js?v=20261208.4"></script>
-<script src="./experiment-session.js?v=20261208.4"></script>
-<script src="./lab-assist.js?v=20261208.4"></script>
-<script src="./unit-wiring.js?v=20261208.4"></script>
-<script src="./workbench.js?v=20261208.4"></script>
-<script src="./arcade.js?v=20261208.4"></script>
+<script src="./experiment-settings.js?v=20261208.5"></script>
+<script src="./experiment-wiring.js?v=20261208.5"></script>
+<script src="./experiment-session.js?v=20261208.5"></script>
+<script src="./lab-assist.js?v=20261208.5"></script>
+<script src="./unit-wiring.js?v=20261208.5"></script>
+<script src="./workbench.js?v=20261208.5"></script>
+<script src="./arcade.js?v=20261208.5"></script>
 </body>
 </html>
