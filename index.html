@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101719">
 <title>SaguaLab · 电气工程虚拟实验台</title>
-<meta name="description" content="SaguaLab · 电气工程虚拟实验台。提供电机学实验五至九与数字电子技术实验十四、二十六，电力电子技术实验筹备中。">
-<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg?v=20261210.3">
+<meta name="description" content="SaguaLab · 电气工程虚拟实验台。提供电机学实验五至九与数字电子技术实验十四、二十六，以及电力电子技术实验一、三、十。">
+<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg?v=20261210.4">
 <style>
 :root {
   color-scheme: dark;
@@ -296,8 +296,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261210.3">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261210.3">
+<link rel="stylesheet" href="./workbench.css?v=20261210.4">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261210.4">
 </head>
 <body>
 <header class="top workbench-top">
@@ -322,7 +322,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
 </header>
 <main>
   <nav class="discipline-nav" id="discipline-nav" aria-label="学科板块"></nav>
-  <nav class="lab-nav" aria-label="电机学实验">
+  <nav class="lab-nav" id="machine-nav" aria-label="电机学实验">
     <a class="lab-link" href="#lab-5" data-lab-link="5"><span>实验五</span><strong>同步发电机运行特性</strong></a>
     <a class="lab-link" href="#lab-6" data-lab-link="6" aria-current="page"><span>实验六</span><strong>同步发电机并联运行</strong></a>
     <a class="lab-link" href="#lab-7" data-lab-link="7"><span>实验七</span><strong>同步电机参数测定</strong></a>
@@ -467,6 +467,14 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
       </section>
     </section>
   </section>
+
+  <nav class="lab-nav" id="pe-nav" aria-label="电力电子技术实验" hidden>
+    <a class="lab-link" href="#pe-1" data-pe-link="1"><span>实验一</span><strong>单相半波可控整流</strong></a>
+    <a class="lab-link" href="#pe-3" data-pe-link="3"><span>实验三</span><strong>三相半波可控整流及有源逆变</strong></a>
+    <a class="lab-link" href="#pe-10" data-pe-link="10"><span>实验十</span><strong>单相 SPWM 逆变</strong></a>
+  </nav>
+
+  <section id="pe-lab" aria-labelledby="pe-title" hidden></section>
 
   <section id="discipline-hub" aria-labelledby="discipline-title" hidden>
     <div class="intro">
@@ -835,7 +843,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   <form class="developer-close" method="dialog"><button class="btn quiet" aria-label="关闭开发者面板">×</button></form>
   <div class="developer-profile">
     <button type="button" class="developer-avatar" id="developer-avatar-button" aria-label="开发者头像">
-      <img src="./assets/saguadoodle.jpg?v=20261210.3" alt="" width="96" height="96" loading="lazy">
+      <img src="./assets/saguadoodle.jpg?v=20261210.4" alt="" width="96" height="96" loading="lazy">
     </button>
     <p class="developer-signature" id="developer-signature">Saguadoodle</p>
     <div class="developer-links">
@@ -921,10 +929,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261210.3"></script>
-<script src="./excel.js?v=20261210.3"></script>
-<script src="./lab-ui.js?v=20261210.3"></script>
-<script src="./wiring.js?v=20261210.3"></script>
+<script src="./machines.js?v=20261210.4"></script>
+<script src="./excel.js?v=20261210.4"></script>
+<script src="./lab-ui.js?v=20261210.4"></script>
+<script src="./wiring.js?v=20261210.4"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -2426,16 +2434,19 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261210.3"></script>
-<script src="./experiment-wiring.js?v=20261210.3"></script>
-<script src="./experiment-session.js?v=20261210.3"></script>
-<script src="./lab-assist.js?v=20261210.3"></script>
-<script src="./unit-wiring.js?v=20261210.3"></script>
-<script src="./disciplines.js?v=20261210.3"></script>
-<script src="./digital-logic.js?v=20261210.3"></script>
-<script src="./digital-wiring.js?v=20261210.3"></script>
-<script src="./digital-workbench.js?v=20261210.3"></script>
-<script src="./workbench.js?v=20261210.3"></script>
-<script src="./arcade.js?v=20261210.3"></script>
+<script src="./experiment-settings.js?v=20261210.4"></script>
+<script src="./experiment-wiring.js?v=20261210.4"></script>
+<script src="./experiment-session.js?v=20261210.4"></script>
+<script src="./lab-assist.js?v=20261210.4"></script>
+<script src="./unit-wiring.js?v=20261210.4"></script>
+<script src="./disciplines.js?v=20261210.4"></script>
+<script src="./digital-logic.js?v=20261210.4"></script>
+<script src="./digital-wiring.js?v=20261210.4"></script>
+<script src="./digital-workbench.js?v=20261210.4"></script>
+<script src="./pe-models.js?v=20261210.4"></script>
+<script src="./pe-wiring.js?v=20261210.4"></script>
+<script src="./pe-workbench.js?v=20261210.4"></script>
+<script src="./workbench.js?v=20261210.4"></script>
+<script src="./arcade.js?v=20261210.4"></script>
 </body>
 </html>

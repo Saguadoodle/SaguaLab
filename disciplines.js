@@ -19,16 +19,14 @@
     {
       id: 'power-electronics',
       name: '电力电子技术实验',
-      status: 'planned',
-      description: '研究功率半导体开关如何变换电能，以及控制方式如何影响输出波形。',
-      directions: [
-        { title: '整流与直流变换', description: '观察负载条件和控制参数对整流与 DC–DC 变换输出的影响。' },
-        { title: '逆变与调制', description: '观察逆变器输出波形及脉宽调制对输出的影响。' }
-      ]
+      status: 'active',
+      labs: [1, 3, 10],
+      defaultLab: 1
     }
   ];
   const machines = disciplines[0];
   const digital = disciplines[1];
+  const power = disciplines[2];
 
   function parseHash(hash, currentMachineLab, currentDigitalLab) {
     const digMatch = /^#digital-(\d+)$/.exec(hash);
@@ -36,6 +34,9 @@
       const id = Number(digMatch[1]);
       if (digital.labs.includes(id)) return { discipline: digital.id, lab: id };
     }
+
+    const powerLab = power.labs.find(id => hash === '#pe-' + id);
+    if (powerLab !== undefined) return { discipline: power.id, lab: powerLab };
 
     const discipline = disciplines.find(item => hash === '#' + item.id);
     if (discipline) {
@@ -47,7 +48,7 @@
         const lab = digital.labs.includes(currentDigitalLab) ? currentDigitalLab : digital.defaultLab;
         return { discipline: digital.id, lab };
       }
-      return { discipline: discipline.id, lab: null };
+      return { discipline: discipline.id, lab: discipline.defaultLab };
     }
 
     const lab = machines.labs.find(id => hash === '#lab-' + id) ?? machines.defaultLab;

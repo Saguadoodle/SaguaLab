@@ -118,3 +118,40 @@
 .dig-led output { font: 700 1.15rem var(--mono); color: var(--muted); }
 .dig-led[data-high="true"] output { color: #84dec8; }
 .dig-scope { display: block; width: 100%; height: 188px; border: 1px solid var(--line); border-radius: 8px; background: #101719; margin: 8px 0 6px; }
+
+#pe-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#pe-lab .lead { font-size: 1rem; }
+#pe-lab .tab[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#pe-view-wire section.panel > h2, #pe-view-wire section.panel > p { margin: 0 14px 8px; }
+#pe-view-wire section.panel > h2 { margin-top: 14px; font-size: 1.125rem; }
+#pe-reference { margin-top: 12px; }
+#pe-routes h3 { margin-top: 12px; font-size: .9rem; }
+.pe-run-grid { grid-template-columns: minmax(265px, 1fr) minmax(0, 1.6fr); }
+.pe-run-grid .actions, .pe-records .actions { margin-block: 10px; }
+.pe-realism { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 5px; font-size: .875rem; }
+.pe-realism input { flex: 1 1 100px; min-width: 90px; accent-color: var(--accent); }
+.pe-realism output { color: var(--accent); min-width: 4ch; }
+#pe-knobs .unit-knob { grid-template-columns: minmax(82px, 1fr) 65px minmax(4.4rem, 6rem); }
+.pe-scope-controls, .pe-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; font-size: .875rem; margin: 9px 0; }
+.pe-scope-controls label { display: flex; align-items: center; gap: 7px; }
+.pe-scope-controls select { width: auto; }
+.pe-legend { padding: 0 3px; }
+.pe-scope, .pe-curve { display: block; width: 100%; height: 215px; background: #101b1d; border: 1px solid var(--line); border-radius: 8px; }
+.pe-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 6px; margin-top: 10px; }
+.pe-meters .readout { padding: 8px; min-height: 65px; }
+.pe-meters output { color: var(--mint); font-size: 1.08rem; word-break: break-word; }
+.pe-records { min-width: 0; margin-top: 13px; }
+#pe-table-wrap { margin-top: 10px; max-height: 23rem; }
+#pe-table-wrap th { position: sticky; top: 0; }
+#pe-curve-wrap { margin-top: 15px; }
+#pe-curve-wrap p { margin: 4px 0 8px; }
+@media (max-width: 760px) {
+  .pe-run-grid { grid-template-columns: minmax(0, 1fr); }
+  #pe-reference { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  #pe-nav .lab-link { padding-inline: 6px; }
+  #pe-nav .lab-link strong { font-size: .81rem; }
+  #pe-knobs .unit-knob { grid-template-columns: minmax(82px, 1fr) 53px 5.2rem; }
+  .pe-scope { height: 190px; }
+}

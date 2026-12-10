@@ -1,6 +1,6 @@
 # SaguaLab · 电气工程虚拟实验台 AI 协作规则
 
-本仓库是面向电气工程课程的纯静态虚拟实验台，支持 GitHub Pages 部署。电机学实验覆盖实验五～九；数字电子技术实验覆盖实验十四（74LS151）与实验二十六（74LS20 表决电路）；电力电子技术实验处于筹备阶段。
+本仓库是面向电气工程课程的纯静态虚拟实验台，支持 GitHub Pages 部署。电机学实验覆盖实验五～九；数字电子技术实验覆盖实验十四（74LS151）与实验二十六（74LS20 表决电路）；电力电子技术实验覆盖实验一、三、十。
 
 ## 协作工作流（Plan → Execute → Review）
 
@@ -21,6 +21,9 @@
 | `digital-logic.js` | `globalThis.DigitalLab`：74LS151 / 74LS20 逻辑仿真、分频序列波形与数电实验配置 |
 | `digital-wiring.js` | `globalThis.DigitalLabWiring`：DIP-16 / DIP-14 逐引脚接线拓扑、示范线与校验 |
 | `digital-workbench.js` | `globalThis.DigitalWorkbench`：数电接线台、0/1 开关、LED、逻辑示波器与导出控制器 |
+| `pe-models.js` | `globalThis.PowerElectronicsLab`：单相与三相半波整流、有源逆变、单相 SPWM 波形和实验配置 |
+| `pe-wiring.js` | `globalThis.PowerElectronicsWiring`：DJK 挂件逐端子拓扑、接线分组、示范线与校验 |
+| `pe-workbench.js` | `globalThis.PowerElectronicsWorkbench`：挂件接线、上电互锁、仪表、双踪示波器、记录与导出 |
 | `workbench.css`、`instrument-panel.css` | 工作台布局、仪表盘与响应式样式 |
 | `machines.js` | `globalThis.MachineLab`：同步发电机与异步电动机物理仿真模型、额定参数与拟真扰动算法 |
 | `excel.js` | 纯前端 `.xlsx`（OpenXML/ZIP）与表格导出工具，零外部依赖 |
@@ -40,7 +43,7 @@
 1. **路由与部署兼容**：
    - 保持 `.nojekyll` 存在，确保直接打开 `index.html` 或通过 GitHub Pages 根路径/子路径访问均正常。
    - 保持旧链接默认进入实验六，`#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9` 可直达对应实验。
-   - `#machines` 进入当前电机实验（首次默认实验六）；`#digital`、`#digital-14`、`#digital-26` 进入数字电子技术实验；`#power-electronics` 进入电力电子技术筹备页。
+   - `#machines` 进入当前电机实验（首次默认实验六）；`#digital`、`#digital-14`、`#digital-26` 进入数字电子技术实验；`#power-electronics` 默认进入实验一，`#pe-1`、`#pe-3`、`#pe-10` 进入对应电力电子实验。
 2. **缓存刷新约定**：
    - `index.html` 引入外部 `.css` / `.js` 时统一携带版本查询参数（如 `?v=20261208.5`）。凡修改外部脚本或样式并准备发布时，须同步递增 `index.html` 中对应的 `?v=` 参数，避免 GitHub Pages 浏览器缓存导致脚本版本错配。
 3. **物理模型与教学口径**：
@@ -61,13 +64,13 @@
    for f in *.js; do node --check "$f" || exit 1; done
    ```
 2. **本地静态运行检查**：
-   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）验证三个一级学科路由及 `#lab-5`～`#lab-9` 实验入口。
+   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）验证三个一级学科路由及 `#lab-5`～`#lab-9`、`#pe-1`、`#pe-3`、`#pe-10` 实验入口。
    - 确认开发者控制台无 JS 报错、无 404 资源请求。
    - 针对本次改动涉及的实验，实测对应核心链路（逐端子接线与检查、上电与参数调节、手动/辅助采样、特性曲线绘制、`.xlsx` 与 CSV 导出）。
 
 ## 版本迭代规范（SemVer）
 
-站点公开的哈希路由（`#machines`、`#digital`、`#digital-14`、`#digital-26`、`#power-electronics`、`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
+站点公开的哈希路由（`#machines`、`#digital`、`#digital-14`、`#digital-26`、`#power-electronics`、`#pe-1`、`#pe-3`、`#pe-10`、`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
 
 | 版本级别 | 判定标准 |
 | --- | --- |

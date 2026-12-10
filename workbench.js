@@ -19,11 +19,14 @@
   const storageKey = 'machine-lab-simulation';
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const disciplineNav = byId('discipline-nav');
-  const labNav = document.querySelector('.lab-nav:not(#digital-nav)');
+  const labNav = byId('machine-nav');
   const labLinks = [...labNav.querySelectorAll('[data-lab-link]')];
   const digitalNav = byId('digital-nav');
   const digitalLinks = [...digitalNav.querySelectorAll('[data-digital-link]')];
   const digitalWorkbench = globalThis.DigitalWorkbench;
+  const peNav = byId('pe-nav');
+  const peLinks = [...peNav.querySelectorAll('[data-pe-link]')];
+  const peWorkbench = globalThis.PowerElectronicsWorkbench;
   const disciplineLinks = disciplines.map(discipline => {
     const link = document.createElement('a');
     link.className = 'lab-link';
@@ -35,6 +38,7 @@
   let activeDiscipline;
   let active = 0;
   let activeDigital = 14;
+  let activePower = 1;
   let renderRevision = -1;
   let outputs = new Map();
   let yIndex = 0;
@@ -116,16 +120,20 @@
     const changedDiscipline = activeDiscipline !== discipline;
     const changedMachineLab = discipline === 'machines' && next !== null && active !== next;
     const changedDigitalLab = discipline === 'digital' && next !== null && activeDigital !== next;
-    if (!changedDiscipline && !changedMachineLab && !changedDigitalLab) return;
+    const changedPowerLab = discipline === 'power-electronics' && activePower !== next;
+    if (!changedDiscipline && !changedMachineLab && !changedDigitalLab && !changedPowerLab) return;
 
     activeDiscipline = discipline;
     const showMachines = discipline === 'machines';
     const showDigital = discipline === 'digital';
+    const showPower = discipline === 'power-electronics';
     const hub = byId('discipline-hub');
-    hub.hidden = showMachines || showDigital;
+    hub.hidden = showMachines || showDigital || showPower;
     labNav.hidden = !showMachines;
     digitalNav.hidden = !showDigital;
     byId('digital-lab').hidden = !showDigital;
+    peNav.hidden = !showPower;
+    byId('pe-lab').hidden = !showPower;
     byId('machine-controls').hidden = !showMachines;
     byId('lab-six').hidden = !showMachines || next !== 6;
     byId('unit-lab').hidden = !showMachines || next === 6;
@@ -133,7 +141,15 @@
     labLinks.forEach(link => markCurrent(link, showMachines && Number(link.dataset.labLink) === next));
     digitalLinks.forEach(link => markCurrent(link, showDigital && Number(link.dataset.digitalLink) === next));
 
+    peLinks.forEach(link => markCurrent(link, showPower && Number(link.dataset.peLink) === next));
+
     if (!showDigital) digitalWorkbench.hide();
+    if (!showPower) peWorkbench.hide();
+    if (showPower) {
+      activePower = next;
+      peWorkbench.show(next);
+      return;
+    }
     if (showDigital) {
       activeDigital = next;
       digitalWorkbench.show(next);
@@ -581,7 +597,7 @@
   });
 
   const returnLink = byId('discipline-return');
-  [...disciplineLinks, ...labLinks, ...digitalLinks, returnLink].forEach(link => {
+  [...disciplineLinks, ...labLinks, ...digitalLinks, ...peLinks, returnLink].forEach(link => {
     link.addEventListener('click', event => {
       if (event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
