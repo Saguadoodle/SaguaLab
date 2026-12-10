@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101719">
 <title>SaguaLab · 电气工程虚拟实验台</title>
-<meta name="description" content="SaguaLab · 电气工程虚拟实验台。提供电机学实验五至九，数字电子技术实验与电力电子技术实验筹备中。">
-<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg?v=20261210.2">
+<meta name="description" content="SaguaLab · 电气工程虚拟实验台。提供电机学实验五至九与数字电子技术实验十四、二十六，电力电子技术实验筹备中。">
+<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg?v=20261210.3">
 <style>
 :root {
   color-scheme: dark;
@@ -296,8 +296,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261210.2">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261210.2">
+<link rel="stylesheet" href="./workbench.css?v=20261210.3">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261210.3">
 </head>
 <body>
 <header class="top workbench-top">
@@ -329,6 +329,144 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     <a class="lab-link" href="#lab-8" data-lab-link="8"><span>实验八</span><strong>鼠笼异步电动机工作特性</strong></a>
     <a class="lab-link" href="#lab-9" data-lab-link="9"><span>实验九</span><strong>异步电动机起动与调速</strong></a>
   </nav>
+
+  <nav class="lab-nav" id="digital-nav" aria-label="数字电子技术实验" hidden>
+    <a class="lab-link" href="#digital-14" data-digital-link="14"><span>实验十四</span><strong>数据选择器及其应用 (74LS151)</strong></a>
+    <a class="lab-link" href="#digital-26" data-digital-link="26"><span>实验二十六</span><strong>组合逻辑电路设计 (74LS20)</strong></a>
+  </nav>
+
+  <section id="digital-lab" aria-labelledby="dig-title" hidden>
+    <div class="intro">
+      <div><p class="eyebrow" id="dig-number"></p><h1 id="dig-title"></h1><p class="lead" id="dig-lead"></p></div>
+      <div class="dig-intro-right">
+        <button class="btn quiet" id="dig-overview-open" type="button">原理与步骤</button>
+        <span class="state" id="dig-state">待接线</span>
+      </div>
+    </div>
+    <nav class="unit-tabs" id="dig-tabs" aria-label="数电试验分项"></nav>
+    <details class="panel guided">
+      <summary>步骤导航 · 一键跳过</summary>
+      <p class="fine">选择任一步，系统会补齐前置连线与电源。辅助记录会标明数据来源。</p>
+      <ol class="step-rail" id="dig-steps"></ol>
+    </details>
+
+    <nav class="tabs" role="tablist" aria-label="数电工作区">
+      <button class="tab" type="button" role="tab" id="dig-tab-wire" data-dig-view="wire" aria-controls="dig-view-wire" aria-selected="true">芯片接线台</button>
+      <button class="tab" type="button" role="tab" id="dig-tab-run" data-dig-view="run" aria-controls="dig-view-run" aria-selected="false" tabindex="-1">操作与记录</button>
+    </nav>
+
+    <section id="dig-view-wire" role="tabpanel" aria-labelledby="dig-tab-wire">
+      <div class="wire-layout unit-wiring">
+        <section class="panel" aria-labelledby="dig-wire-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="dig-wire-title">芯片引脚接线台</h2>
+              <p class="fine" id="dig-rating"></p>
+            </div>
+          </div>
+          <div class="subtabs" id="dig-wire-tabs" role="tablist" aria-label="接线分组"></div>
+          <div id="dig-wire-group" role="tabpanel">
+            <div class="wire-scroll" id="dig-wire-scroll" tabindex="0" aria-label="引脚区，可横向滚动">
+              <div class="wire-board" id="dig-wire-board"><canvas class="wire-layer" aria-hidden="true"></canvas></div>
+            </div>
+            <div class="wire-bar">
+              <div class="wire-colors" id="dig-wire-colors" role="group" aria-label="导线颜色">
+                <button class="color-dot" type="button" data-color="red" aria-pressed="true" aria-label="红线"></button>
+                <button class="color-dot" type="button" data-color="yellow" aria-pressed="false" aria-label="黄线"></button>
+                <button class="color-dot" type="button" data-color="blue" aria-pressed="false" aria-label="蓝线"></button>
+                <button class="color-dot" type="button" data-color="green" aria-pressed="false" aria-label="绿线"></button>
+                <button class="color-dot" type="button" data-color="black" aria-pressed="false" aria-label="黑线"></button>
+              </div>
+              <p class="selection fine" id="dig-wire-selection" aria-live="polite"></p>
+              <div class="wire-actions">
+                <button class="btn quiet" id="dig-wire-undo" type="button">撤销上一步</button>
+                <button class="btn quiet" id="dig-wire-clear" type="button">清空本组</button>
+              </div>
+            </div>
+            <details class="wire-list-box">
+              <summary>本组已接导线</summary>
+              <ul class="route-list" id="dig-wire-list"></ul>
+            </details>
+          </div>
+        </section>
+        <aside class="panel side" aria-labelledby="dig-check-title">
+          <h2 id="dig-check-title">接线检查</h2>
+          <p class="fine" id="dig-wiring-reference"></p>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="dig-wire-progress"></div></div>
+          <p class="fine progress-label" id="dig-wire-count"></p>
+          <div class="group-list" id="dig-wire-groups"></div>
+          <button class="btn wide" id="dig-wire-check" type="button">检查接线</button>
+          <button class="btn primary wide" id="dig-wire-next" type="button">前往操作台</button>
+          <p class="notice" id="dig-wire-feedback" role="status"></p>
+          <button class="btn wide quiet" id="dig-wire-example" type="button">接入示范线</button>
+          <details id="dig-wire-guide">
+            <summary>查看芯片引脚接线表</summary>
+            <p class="wire-notes fine" id="dig-wire-notes"></p>
+            <ul class="route-list" id="dig-wire-routes"></ul>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <section id="dig-view-run" role="tabpanel" aria-labelledby="dig-tab-run" hidden>
+      <div class="unit-grid">
+        <section class="panel unit-panel" aria-labelledby="dig-ctrl-heading">
+          <h2 id="dig-ctrl-heading">电源与逻辑输入</h2>
+          <div class="actions">
+            <button class="btn primary" id="dig-power" type="button">接通 +5 V 电源</button>
+            <button class="btn quiet" id="dig-back-wire" type="button">返回接线台</button>
+          </div>
+          <div class="dig-switches" id="dig-switches"></div>
+          <div class="dig-dynamic-bar" id="dig-dynamic-bar" hidden>
+            <label class="dig-seq-field" id="dig-seq-select-wrap" hidden>
+              <span>序列模式</span>
+              <select class="unit-select" id="dig-seq-select"></select>
+            </label>
+            <div class="actions">
+              <button class="btn primary" id="dig-clock-toggle" type="button">自动扫描</button>
+              <button class="btn quiet" id="dig-clock-step" type="button">单步推进</button>
+              <span class="fine" id="dig-beat-readout">未上电</span>
+            </div>
+          </div>
+          <p class="guidance" id="dig-instruction"></p>
+          <p class="fine" id="dig-point"></p>
+        </section>
+
+        <section class="panel unit-panel" aria-labelledby="dig-out-heading">
+          <h2 id="dig-out-heading">LED 指示与逻辑示波器</h2>
+          <div class="dig-leds" id="dig-leds"></div>
+          <div id="dig-scope-wrap" hidden>
+            <canvas class="dig-scope" id="dig-scope" role="img" aria-label="多通道逻辑示波器波形，显示 Q3、Q2、Q1 与输出电平"></canvas>
+            <p class="fine">两两分频序列波形（Q1 频率最高 · 8 拍完整周期 t0–t7）</p>
+          </div>
+          <p class="fine" id="dig-ready" aria-live="polite"></p>
+          <div class="actions">
+            <button class="btn primary" id="dig-capture" type="button">记录当前状态</button>
+            <button class="btn quiet" id="dig-generate" type="button">生成全套示范表</button>
+            <button class="btn quiet" id="dig-undo" type="button">撤销记录</button>
+          </div>
+          <p class="notice" id="dig-message" role="status"></p>
+        </section>
+      </div>
+
+      <section class="panel unit-panel" aria-labelledby="dig-table-heading">
+        <div class="unit-head">
+          <h2 id="dig-table-heading">真值表与波形记录</h2>
+          <span class="fine" id="dig-count">暂无记录</span>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="dig-excel" type="button" disabled>下载 Excel (.xlsx)</button>
+          <button class="btn quiet" id="dig-export" type="button" disabled>导出 CSV</button>
+        </div>
+        <div class="table-wrap" id="dig-table-wrap" hidden>
+          <table>
+            <thead><tr id="dig-table-head"></tr></thead>
+            <tbody id="dig-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </section>
 
   <section id="discipline-hub" aria-labelledby="discipline-title" hidden>
     <div class="intro">
@@ -697,7 +835,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   <form class="developer-close" method="dialog"><button class="btn quiet" aria-label="关闭开发者面板">×</button></form>
   <div class="developer-profile">
     <button type="button" class="developer-avatar" id="developer-avatar-button" aria-label="开发者头像">
-      <img src="./assets/saguadoodle.jpg?v=20261210.2" alt="" width="96" height="96" loading="lazy">
+      <img src="./assets/saguadoodle.jpg?v=20261210.3" alt="" width="96" height="96" loading="lazy">
     </button>
     <p class="developer-signature" id="developer-signature">Saguadoodle</p>
     <div class="developer-links">
@@ -783,10 +921,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261210.2"></script>
-<script src="./excel.js?v=20261210.2"></script>
-<script src="./lab-ui.js?v=20261210.2"></script>
-<script src="./wiring.js?v=20261210.2"></script>
+<script src="./machines.js?v=20261210.3"></script>
+<script src="./excel.js?v=20261210.3"></script>
+<script src="./lab-ui.js?v=20261210.3"></script>
+<script src="./wiring.js?v=20261210.3"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -2288,13 +2426,16 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261210.2"></script>
-<script src="./experiment-wiring.js?v=20261210.2"></script>
-<script src="./experiment-session.js?v=20261210.2"></script>
-<script src="./lab-assist.js?v=20261210.2"></script>
-<script src="./unit-wiring.js?v=20261210.2"></script>
-<script src="./disciplines.js?v=20261210.2"></script>
-<script src="./workbench.js?v=20261210.2"></script>
-<script src="./arcade.js?v=20261210.2"></script>
+<script src="./experiment-settings.js?v=20261210.3"></script>
+<script src="./experiment-wiring.js?v=20261210.3"></script>
+<script src="./experiment-session.js?v=20261210.3"></script>
+<script src="./lab-assist.js?v=20261210.3"></script>
+<script src="./unit-wiring.js?v=20261210.3"></script>
+<script src="./disciplines.js?v=20261210.3"></script>
+<script src="./digital-logic.js?v=20261210.3"></script>
+<script src="./digital-wiring.js?v=20261210.3"></script>
+<script src="./digital-workbench.js?v=20261210.3"></script>
+<script src="./workbench.js?v=20261210.3"></script>
+<script src="./arcade.js?v=20261210.3"></script>
 </body>
 </html>

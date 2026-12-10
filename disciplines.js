@@ -12,12 +12,9 @@
     {
       id: 'digital',
       name: '数字电子技术实验',
-      status: 'planned',
-      description: '研究数字信号如何在逻辑电路中运算、存储与传递。',
-      directions: [
-        { title: '组合逻辑', description: '用真值表分析逻辑门、译码器和数据选择器的输入与输出。' },
-        { title: '时序逻辑', description: '观察触发器、计数器和寄存器在时钟驱动下的状态变化。' }
-      ]
+      status: 'active',
+      labs: [14, 26],
+      defaultLab: 14
     },
     {
       id: 'power-electronics',
@@ -31,12 +28,26 @@
     }
   ];
   const machines = disciplines[0];
+  const digital = disciplines[1];
 
-  function parseHash(hash, currentLab) {
+  function parseHash(hash, currentMachineLab, currentDigitalLab) {
+    const digMatch = /^#digital-(\d+)$/.exec(hash);
+    if (digMatch) {
+      const id = Number(digMatch[1]);
+      if (digital.labs.includes(id)) return { discipline: digital.id, lab: id };
+    }
+
     const discipline = disciplines.find(item => hash === '#' + item.id);
     if (discipline) {
-      const lab = discipline.labs?.includes(currentLab) ? currentLab : discipline.defaultLab;
-      return { discipline: discipline.id, lab: lab ?? null };
+      if (discipline.id === machines.id) {
+        const lab = machines.labs.includes(currentMachineLab) ? currentMachineLab : machines.defaultLab;
+        return { discipline: machines.id, lab };
+      }
+      if (discipline.id === digital.id) {
+        const lab = digital.labs.includes(currentDigitalLab) ? currentDigitalLab : digital.defaultLab;
+        return { discipline: digital.id, lab };
+      }
+      return { discipline: discipline.id, lab: null };
     }
 
     const lab = machines.labs.find(id => hash === '#lab-' + id) ?? machines.defaultLab;

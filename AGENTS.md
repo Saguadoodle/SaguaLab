@@ -1,6 +1,6 @@
 # SaguaLab · 电气工程虚拟实验台 AI 协作规则
 
-本仓库是面向电气工程课程的纯静态虚拟实验台，支持 GitHub Pages 部署。电机学实验覆盖实验五（三相同步发电机运行特性）、实验六（三相同步发电机并联运行）、实验七（三相同步电机参数测定）、实验八（三相鼠笼异步电动机工作特性）与实验九（三相异步电动机起动与调速），支持逐端子接线、拟真度调节、步骤引导、特性曲线绘制及 `.xlsx` / CSV 导出。数字电子技术实验和电力电子技术实验处于筹备阶段。
+本仓库是面向电气工程课程的纯静态虚拟实验台，支持 GitHub Pages 部署。电机学实验覆盖实验五～九；数字电子技术实验覆盖实验十四（74LS151）与实验二十六（74LS20 表决电路）；电力电子技术实验处于筹备阶段。
 
 ## 协作工作流（Plan → Execute → Review）
 
@@ -18,6 +18,9 @@
 | --- | --- |
 | `index.html` | 主页面结构、基础样式、实验六内联仿真（`globalThis.machineLabSimulation`）与全部外部资源加载顺序 |
 | `disciplines.js` | `globalThis.SaguaLabDisciplines`：一级学科元数据、板块状态、筹备方向与哈希解析 |
+| `digital-logic.js` | `globalThis.DigitalLab`：74LS151 / 74LS20 逻辑仿真、分频序列波形与数电实验配置 |
+| `digital-wiring.js` | `globalThis.DigitalLabWiring`：DIP-16 / DIP-14 逐引脚接线拓扑、示范线与校验 |
+| `digital-workbench.js` | `globalThis.DigitalWorkbench`：数电接线台、0/1 开关、LED、逻辑示波器与导出控制器 |
 | `workbench.css`、`instrument-panel.css` | 工作台布局、仪表盘与响应式样式 |
 | `machines.js` | `globalThis.MachineLab`：同步发电机与异步电动机物理仿真模型、额定参数与拟真扰动算法 |
 | `excel.js` | 纯前端 `.xlsx`（OpenXML/ZIP）与表格导出工具，零外部依赖 |
@@ -37,7 +40,7 @@
 1. **路由与部署兼容**：
    - 保持 `.nojekyll` 存在，确保直接打开 `index.html` 或通过 GitHub Pages 根路径/子路径访问均正常。
    - 保持旧链接默认进入实验六，`#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9` 可直达对应实验。
-   - `#machines` 进入当前电机实验，首次进入时默认实验六。`#digital` 和 `#power-electronics` 进入对应学科的筹备页。
+   - `#machines` 进入当前电机实验（首次默认实验六）；`#digital`、`#digital-14`、`#digital-26` 进入数字电子技术实验；`#power-electronics` 进入电力电子技术筹备页。
 2. **缓存刷新约定**：
    - `index.html` 引入外部 `.css` / `.js` 时统一携带版本查询参数（如 `?v=20261208.5`）。凡修改外部脚本或样式并准备发布时，须同步递增 `index.html` 中对应的 `?v=` 参数，避免 GitHub Pages 浏览器缓存导致脚本版本错配。
 3. **物理模型与教学口径**：
@@ -64,7 +67,7 @@
 
 ## 版本迭代规范（SemVer）
 
-站点公开的哈希路由（`#machines`、`#digital`、`#power-electronics`、`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
+站点公开的哈希路由（`#machines`、`#digital`、`#digital-14`、`#digital-26`、`#power-electronics`、`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
 
 | 版本级别 | 判定标准 |
 | --- | --- |

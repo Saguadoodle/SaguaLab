@@ -19,8 +19,11 @@
   const storageKey = 'machine-lab-simulation';
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const disciplineNav = byId('discipline-nav');
-  const labNav = document.querySelector('.lab-nav');
+  const labNav = document.querySelector('.lab-nav:not(#digital-nav)');
   const labLinks = [...labNav.querySelectorAll('[data-lab-link]')];
+  const digitalNav = byId('digital-nav');
+  const digitalLinks = [...digitalNav.querySelectorAll('[data-digital-link]')];
+  const digitalWorkbench = globalThis.DigitalWorkbench;
   const disciplineLinks = disciplines.map(discipline => {
     const link = document.createElement('a');
     link.className = 'lab-link';
@@ -31,6 +34,7 @@
   disciplineNav.replaceChildren(...disciplineLinks);
   let activeDiscipline;
   let active = 0;
+  let activeDigital = 14;
   let renderRevision = -1;
   let outputs = new Map();
   let yIndex = 0;
@@ -108,21 +112,33 @@
   }
 
   function navigate(hash = location.hash) {
-    const { discipline, lab: next } = parseHash(hash, active);
+    const { discipline, lab: next } = parseHash(hash, active, activeDigital);
     const changedDiscipline = activeDiscipline !== discipline;
-    const changedLab = next !== null && active !== next;
-    if (!changedDiscipline && !changedLab) return;
+    const changedMachineLab = discipline === 'machines' && next !== null && active !== next;
+    const changedDigitalLab = discipline === 'digital' && next !== null && activeDigital !== next;
+    if (!changedDiscipline && !changedMachineLab && !changedDigitalLab) return;
 
     activeDiscipline = discipline;
-    const showMachines = next !== null;
+    const showMachines = discipline === 'machines';
+    const showDigital = discipline === 'digital';
     const hub = byId('discipline-hub');
-    hub.hidden = showMachines;
+    hub.hidden = showMachines || showDigital;
     labNav.hidden = !showMachines;
+    digitalNav.hidden = !showDigital;
+    byId('digital-lab').hidden = !showDigital;
     byId('machine-controls').hidden = !showMachines;
     byId('lab-six').hidden = !showMachines || next !== 6;
     byId('unit-lab').hidden = !showMachines || next === 6;
     disciplineLinks.forEach((link, index) => markCurrent(link, disciplines[index].id === discipline));
-    labLinks.forEach(link => markCurrent(link, Number(link.dataset.labLink) === next));
+    labLinks.forEach(link => markCurrent(link, showMachines && Number(link.dataset.labLink) === next));
+    digitalLinks.forEach(link => markCurrent(link, showDigital && Number(link.dataset.digitalLink) === next));
+
+    if (!showDigital) digitalWorkbench.hide();
+    if (showDigital) {
+      activeDigital = next;
+      digitalWorkbench.show(next);
+      return;
+    }
 
     if (!showMachines) {
       renderDisciplineHub(disciplines.find(item => item.id === discipline));
@@ -133,7 +149,7 @@
     for (const id of ['help-open', 'reset-open']) byId(id).hidden = next !== 6;
     for (const id of ['unit-help-open', 'unit-reset-open']) byId(id).hidden = next === 6;
     if (next === 6) return;
-    if (changedLab) renderStation();
+    if (changedMachineLab) renderStation();
     else {
       renderRevision = -1;
       renderLive();
@@ -565,7 +581,7 @@
   });
 
   const returnLink = byId('discipline-return');
-  [...disciplineLinks, ...labLinks, returnLink].forEach(link => {
+  [...disciplineLinks, ...labLinks, ...digitalLinks, returnLink].forEach(link => {
     link.addEventListener('click', event => {
       if (event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
