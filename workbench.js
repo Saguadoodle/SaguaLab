@@ -2,6 +2,7 @@
   'use strict';
 
   const { labs } = globalThis.MachineLabSettings;
+  const { disciplines, parseHash } = globalThis.SaguaLabDisciplines;
   const machine = globalThis.MachineLab;
   const ui = globalThis.MachineLabUi;
   const assist = globalThis.MachineLabAssist;
@@ -17,6 +18,18 @@
   const realismControl = byId('simulation-realism');
   const storageKey = 'machine-lab-simulation';
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const disciplineNav = byId('discipline-nav');
+  const labNav = document.querySelector('.lab-nav');
+  const labLinks = [...labNav.querySelectorAll('[data-lab-link]')];
+  const disciplineLinks = disciplines.map(discipline => {
+    const link = document.createElement('a');
+    link.className = 'lab-link';
+    link.href = '#' + discipline.id;
+    link.textContent = discipline.name;
+    return link;
+  });
+  disciplineNav.replaceChildren(...disciplineLinks);
+  let activeDiscipline;
   let active = 0;
   let renderRevision = -1;
   let outputs = new Map();
@@ -73,20 +86,58 @@
     }
   }
 
-  function navigate(requested) {
-    const key = /^#lab-([56789])$/.exec(location.hash);
-    const next = typeof requested === 'number' ? requested : key ? Number(key[1]) : 6;
-    if (active === next) return;
+  function markCurrent(link, current) {
+    if (current) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+
+  function renderDisciplineHub(discipline) {
+    text('discipline-title', discipline.name);
+    text('discipline-description', discipline.description);
+    text('discipline-status', '筹备中 · 待补充实验指导书');
+    byId('discipline-directions').replaceChildren(...discipline.directions.map(direction => {
+      const item = document.createElement('li');
+      item.className = 'panel';
+      const title = document.createElement('h3');
+      title.textContent = direction.title;
+      const description = document.createElement('p');
+      description.textContent = direction.description;
+      item.append(title, description);
+      return item;
+    }));
+  }
+
+  function navigate(hash = location.hash) {
+    const { discipline, lab: next } = parseHash(hash, active);
+    const changedDiscipline = activeDiscipline !== discipline;
+    const changedLab = next !== null && active !== next;
+    if (!changedDiscipline && !changedLab) return;
+
+    activeDiscipline = discipline;
+    const showMachines = next !== null;
+    const hub = byId('discipline-hub');
+    hub.hidden = showMachines;
+    labNav.hidden = !showMachines;
+    byId('machine-controls').hidden = !showMachines;
+    byId('lab-six').hidden = !showMachines || next !== 6;
+    byId('unit-lab').hidden = !showMachines || next === 6;
+    disciplineLinks.forEach((link, index) => markCurrent(link, disciplines[index].id === discipline));
+    labLinks.forEach(link => markCurrent(link, Number(link.dataset.labLink) === next));
+
+    if (!showMachines) {
+      renderDisciplineHub(disciplines.find(item => item.id === discipline));
+      return;
+    }
+
     active = next;
-    byId('lab-six').hidden = next !== 6;
-    byId('unit-lab').hidden = next === 6;
     for (const id of ['help-open', 'reset-open']) byId(id).hidden = next !== 6;
     for (const id of ['unit-help-open', 'unit-reset-open']) byId(id).hidden = next === 6;
-    document.querySelectorAll('[data-lab-link]').forEach(link => {
-      if (Number(link.dataset.labLink) === next) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    });
-    if (next !== 6) renderStation();
+    if (next === 6) return;
+    if (changedLab) renderStation();
+    else {
+      renderRevision = -1;
+      renderLive();
+    }
   }
 
   function renderStation() {
@@ -513,24 +564,26 @@
     renderStation();
   });
 
-  document.querySelectorAll('[data-lab-link]').forEach(link => {
+  const returnLink = byId('discipline-return');
+  [...disciplineLinks, ...labLinks, returnLink].forEach(link => {
     link.addEventListener('click', event => {
       if (event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      navigate(Number(link.dataset.labLink));
+      const hash = link.getAttribute('href');
+      navigate(hash);
+      if (link === returnLink) disciplineNav.querySelector('[aria-current="page"]').focus();
       try {
-        const hash = link.getAttribute('href');
         if (location.hash !== hash) window.history.pushState(null, '', hash);
       } catch {
         // Sandboxed previews can switch stations without modifying the address bar.
       }
     });
   });
-  window.addEventListener('hashchange', navigate);
-  window.addEventListener('popstate', navigate);
+  window.addEventListener('hashchange', () => navigate());
+  window.addEventListener('popstate', () => navigate());
   window.addEventListener('resize', () => {
     const session = currentSession();
-    if (session) drawSeries(session);
+    if (session && !byId('unit-lab').hidden) drawSeries(session);
   });
 
   function animate(now) {
@@ -539,7 +592,7 @@
     for (const session of sessions.values()) {
       if (session.dynamics.energized || session.dynamics.n > 0 || session.dynamics.heat > 0.025) session.advance(dt);
     }
-    if (active !== 6 && now - beforeRender >= 105) {
+    if (!byId('unit-lab').hidden && now - beforeRender >= 105) {
       beforeRender = now;
       renderLive();
     }

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101719">
-<title>电机学虚拟实验台</title>
-<meta name="description" content="电机学实验五至九，含同步发电机、并网、参数测量、异步电动机工作特性、起动与调速。">
-<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg">
+<title>SaguaLab · 电气工程虚拟实验台</title>
+<meta name="description" content="SaguaLab · 电气工程虚拟实验台。提供电机学实验五至九，数字电子技术实验与电力电子技术实验筹备中。">
+<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg?v=20261210.2">
 <style>
 :root {
   color-scheme: dark;
@@ -296,14 +296,14 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261210.1">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261210.1">
+<link rel="stylesheet" href="./workbench.css?v=20261210.2">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261210.2">
 </head>
 <body>
 <header class="top workbench-top">
   <div class="top-core">
-    <div class="brand"><span class="mark" aria-hidden="true">∿</span><span>电机学虚拟实验台</span></div>
-    <div class="top-actions">
+    <div class="brand"><span class="mark" aria-hidden="true">∿</span><span>SaguaLab · 电气工程虚拟实验台</span></div>
+    <div class="top-actions" id="machine-controls">
       <div class="realism-control">
         <div class="realism-adjustment">
           <label for="simulation-realism">拟真程度</label>
@@ -321,6 +321,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </div>
 </header>
 <main>
+  <nav class="discipline-nav" id="discipline-nav" aria-label="学科板块"></nav>
   <nav class="lab-nav" aria-label="电机学实验">
     <a class="lab-link" href="#lab-5" data-lab-link="5"><span>实验五</span><strong>同步发电机运行特性</strong></a>
     <a class="lab-link" href="#lab-6" data-lab-link="6" aria-current="page"><span>实验六</span><strong>同步发电机并联运行</strong></a>
@@ -328,6 +329,19 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     <a class="lab-link" href="#lab-8" data-lab-link="8"><span>实验八</span><strong>鼠笼异步电动机工作特性</strong></a>
     <a class="lab-link" href="#lab-9" data-lab-link="9"><span>实验九</span><strong>异步电动机起动与调速</strong></a>
   </nav>
+
+  <section id="discipline-hub" aria-labelledby="discipline-title" hidden>
+    <div class="intro">
+      <div>
+        <h1 id="discipline-title"></h1>
+        <p class="lead" id="discipline-description"></p>
+      </div>
+      <span class="state" data-tone="active" id="discipline-status"></span>
+    </div>
+    <h2>拟接入的实验方向</h2>
+    <ul id="discipline-directions"></ul>
+    <a class="btn quiet lab-download" id="discipline-return" href="#machines">返回电机学实验</a>
+  </section>
 
   <section id="unit-lab" aria-labelledby="unit-title" hidden>
     <div class="intro">
@@ -683,7 +697,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   <form class="developer-close" method="dialog"><button class="btn quiet" aria-label="关闭开发者面板">×</button></form>
   <div class="developer-profile">
     <button type="button" class="developer-avatar" id="developer-avatar-button" aria-label="开发者头像">
-      <img src="./assets/saguadoodle.jpg" alt="" width="96" height="96" loading="lazy">
+      <img src="./assets/saguadoodle.jpg?v=20261210.2" alt="" width="96" height="96" loading="lazy">
     </button>
     <p class="developer-signature" id="developer-signature">Saguadoodle</p>
     <div class="developer-links">
@@ -769,10 +783,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261210.1"></script>
-<script src="./excel.js?v=20261210.1"></script>
-<script src="./lab-ui.js?v=20261210.1"></script>
-<script src="./wiring.js?v=20261210.1"></script>
+<script src="./machines.js?v=20261210.2"></script>
+<script src="./excel.js?v=20261210.2"></script>
+<script src="./lab-ui.js?v=20261210.2"></script>
+<script src="./wiring.js?v=20261210.2"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -2274,12 +2288,13 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261210.1"></script>
-<script src="./experiment-wiring.js?v=20261210.1"></script>
-<script src="./experiment-session.js?v=20261210.1"></script>
-<script src="./lab-assist.js?v=20261210.1"></script>
-<script src="./unit-wiring.js?v=20261210.1"></script>
-<script src="./workbench.js?v=20261210.1"></script>
-<script src="./arcade.js?v=20261210.1"></script>
+<script src="./experiment-settings.js?v=20261210.2"></script>
+<script src="./experiment-wiring.js?v=20261210.2"></script>
+<script src="./experiment-session.js?v=20261210.2"></script>
+<script src="./lab-assist.js?v=20261210.2"></script>
+<script src="./unit-wiring.js?v=20261210.2"></script>
+<script src="./disciplines.js?v=20261210.2"></script>
+<script src="./workbench.js?v=20261210.2"></script>
+<script src="./arcade.js?v=20261210.2"></script>
 </body>
 </html>

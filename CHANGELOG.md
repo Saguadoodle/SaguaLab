@@ -1,8 +1,20 @@
 # 变更日志
 
-本文件记录 `sync-generator-lab`（电机学虚拟实验台）各版本的重要变更。记录格式参照 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本编号遵循[语义化版本 2.0.0](https://semver.org/spec/v2.0.0.html)。
+本文件记录 SaguaLab · 电气工程虚拟实验台各版本的重要变更。记录格式参照 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本编号遵循[语义化版本 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-10
+
+### Added
+
+- 增加电机学实验、数字电子技术实验和电力电子技术实验的一级导航与学科注册表。数字电子技术和电力电子技术板块展示筹备状态及待接入的实验方向。
+- 新增 `#machines`、`#digital`、`#power-electronics` 直达入口。
+
+### Changed
+
+- 品牌升级为 SaguaLab · 电气工程虚拟实验台。实验五至九集中在电机学板块，原实验链接与实验六默认入口继续可用。
+- 静态资源版本统一更新至 `20261210.2`，版本库忽略 macOS 元数据、临时日志和编辑器缓存。
 
 ## [1.1.0] - 2026-12-10
 

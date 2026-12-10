@@ -1,6 +1,6 @@
-# sync-generator-lab · 电机学虚拟实验台 AI 协作规则
+# SaguaLab · 电气工程虚拟实验台 AI 协作规则
 
-本仓库是《电机学》纯静态虚拟实验台（GitHub Pages 部署），覆盖实验五（三相同步发电机运行特性）、实验六（三相同步发电机并联运行）、实验七（三相同步电机参数测定）、实验八（三相鼠笼异步电动机工作特性）与实验九（三相异步电动机起动与调速），支持逐端子接线、拟真度调节、步骤引导、特性曲线绘制及 `.xlsx` / CSV 导出。
+本仓库是面向电气工程课程的纯静态虚拟实验台，支持 GitHub Pages 部署。电机学实验覆盖实验五（三相同步发电机运行特性）、实验六（三相同步发电机并联运行）、实验七（三相同步电机参数测定）、实验八（三相鼠笼异步电动机工作特性）与实验九（三相异步电动机起动与调速），支持逐端子接线、拟真度调节、步骤引导、特性曲线绘制及 `.xlsx` / CSV 导出。数字电子技术实验和电力电子技术实验处于筹备阶段。
 
 ## 协作工作流（Plan → Execute → Review）
 
@@ -17,6 +17,7 @@
 | 文件 | 职责与全局接口 |
 | --- | --- |
 | `index.html` | 主页面结构、基础样式、实验六内联仿真（`globalThis.machineLabSimulation`）与全部外部资源加载顺序 |
+| `disciplines.js` | `globalThis.SaguaLabDisciplines`：一级学科元数据、板块状态、筹备方向与哈希解析 |
 | `workbench.css`、`instrument-panel.css` | 工作台布局、仪表盘与响应式样式 |
 | `machines.js` | `globalThis.MachineLab`：同步发电机与异步电动机物理仿真模型、额定参数与拟真扰动算法 |
 | `excel.js` | 纯前端 `.xlsx`（OpenXML/ZIP）与表格导出工具，零外部依赖 |
@@ -27,7 +28,7 @@
 | `experiment-session.js` | `globalThis.MachineExperimentSession`：实验五、七、八、九运行状态机、采样记录与数据来源标注 |
 | `lab-assist.js` | `globalThis.MachineLabAssist`：原理说明、步骤导航与「跳过此步」前置补齐逻辑 |
 | `unit-wiring.js` | 实验五、七、八、九逐端子交互接线台 UI 控制器 |
-| `workbench.js` | 顶层工作台调度、`#lab-5`～`#lab-9` 哈希路由、拟真度滑块、本地状态存储与渲染循环 |
+| `workbench.js` | 一级学科视图与电机学实验切换、拟真度滑块、本地状态存储与渲染循环 |
 | `arcade.js` | 开发者名片弹窗与隐藏演示数据生成入口 |
 | `.nojekyll`、`assets/` | GitHub Pages 静态部署标记与静态图片资源 |
 
@@ -36,6 +37,7 @@
 1. **路由与部署兼容**：
    - 保持 `.nojekyll` 存在，确保直接打开 `index.html` 或通过 GitHub Pages 根路径/子路径访问均正常。
    - 保持旧链接默认进入实验六，`#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9` 可直达对应实验。
+   - `#machines` 进入当前电机实验，首次进入时默认实验六。`#digital` 和 `#power-electronics` 进入对应学科的筹备页。
 2. **缓存刷新约定**：
    - `index.html` 引入外部 `.css` / `.js` 时统一携带版本查询参数（如 `?v=20261208.5`）。凡修改外部脚本或样式并准备发布时，须同步递增 `index.html` 中对应的 `?v=` 参数，避免 GitHub Pages 浏览器缓存导致脚本版本错配。
 3. **物理模型与教学口径**：
@@ -56,13 +58,13 @@
    for f in *.js; do node --check "$f" || exit 1; done
    ```
 2. **本地静态运行检查**：
-   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）依次访问 `#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9`。
+   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）验证三个一级学科路由及 `#lab-5`～`#lab-9` 实验入口。
    - 确认开发者控制台无 JS 报错、无 404 资源请求。
    - 针对本次改动涉及的实验，实测对应核心链路（逐端子接线与检查、上电与参数调节、手动/辅助采样、特性曲线绘制、`.xlsx` 与 CSV 导出）。
 
 ## 版本迭代规范（SemVer）
 
-站点公开的哈希路由（`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
+站点公开的哈希路由（`#machines`、`#digital`、`#power-electronics`、`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
 
 | 版本级别 | 判定标准 |
 | --- | --- |
