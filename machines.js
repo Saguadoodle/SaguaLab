@@ -11,6 +11,13 @@
   });
   // The induction circuit uses a Y equivalent for the 220 V delta-connected motor.
   const motor = { current: 0.5, power: 100, r1: 13.2, r2: 18.2, x1: 23, x2: 19 };
+  const woundMotor = Object.freeze({
+    voltage: nominalVoltage, current: 0.55, power: 100, poles: 4, speed: nominalSpeed,
+    r1: 14, r2: 16, x1: 28, x2: 25, rotorResistanceFactor: 7, forceArm: 0.1
+  });
+  const rotorSteps = Object.freeze([0, 2, 5, 15]);
+  const synchronousOmega = revolution * nominalSpeed / 60;
+  const startupTest = test => test === 'direct' || test === 'starDelta';
 
   function limit(value, min, max) {
     return Math.max(min, Math.min(max, value));
@@ -210,26 +217,32 @@
     return { ...reading, n: tachometer(n, env), temperature: env.temperature };
   }
 
-  function inductionCircuit(source, slip, env) {
-    const r1 = motor.r1 * env.copper;
-    const referred = motor.r2 * (1 + 0.78 * (env.copper - 1)) / Math.max(slip, 0.00001);
+  function rotorResistance(spec, env, rst) {
+    return spec.r2 * (1 + 0.78 * (env.copper - 1)) + (rst ? rst * spec.rotorResistanceFactor : 0);
+  }
+
+  function inductionCircuit(source, slip, env, spec = motor, rst = 0, starMode = false) {
+    const r1 = spec.r1 * env.copper;
+    const referred = rotorResistance(spec, env, rst) / Math.max(slip, 0.00001);
     const magnetizing = 622 / (1 + 0.14 * (source / nominalVoltage) ** 5);
-    const rotorZ2 = referred ** 2 + motor.x2 ** 2;
+    const rotorZ2 = referred ** 2 + spec.x2 ** 2;
     const rotorG = referred / rotorZ2;
     const conductance = rotorG + 1 / 4300;
-    const susceptance = motor.x2 / rotorZ2 + 1 / magnetizing;
+    const susceptance = spec.x2 / rotorZ2 + 1 / magnetizing;
     const admittance2 = conductance ** 2 + susceptance ** 2;
     const parallelR = conductance / admittance2;
     const parallelX = susceptance / admittance2;
     const r = r1 + parallelR;
-    const x = motor.x1 + parallelX;
-    const i = source / (root3 * Math.hypot(r + env.lineR, x));
+    const x = spec.x1 + parallelX;
+    // In Y the same DJ16 windings have three times the line-equivalent impedance.
+    const connection = starMode ? 3 : 1;
+    const i = source / (root3 * Math.hypot(connection * r + env.lineR, connection * x));
     return {
       i,
-      u: root3 * i * Math.hypot(r, x),
-      p: 3 * i ** 2 * r,
-      q: 3 * i ** 2 * x,
-      gapPower: 3 * i ** 2 * (parallelR ** 2 + parallelX ** 2) * rotorG
+      u: root3 * i * Math.hypot(r, x) * connection,
+      p: 3 * i ** 2 * r * connection,
+      q: 3 * i ** 2 * x * connection,
+      gapPower: 3 * i ** 2 * (parallelR ** 2 + parallelX ** 2) * rotorG * connection
     };
   }
 
@@ -290,8 +303,53 @@
     };
   }
 
+  function startSpeedCircuit(test, controls, dynamic, env) {
+    const starting = startupTest(test);
+    const slip = limit((nominalSpeed - dynamic.n) / nominalSpeed, 0, 1);
+    const source = dynamic.energized ? dynamic.voltage * (1 + env.voltageDrift) : 0;
+    return inductionCircuit(source, slip, env, starting ? motor : woundMotor,
+      starting ? 0 : rotorSteps[controls.rst], test === 'starDelta' && controls.mode === 0);
+  }
+
+  function startSpeedTest(test, controls, dynamic, env) {
+    const circuit = startSpeedCircuit(test, controls, dynamic, env);
+    const meter = threePhase(circuit, env);
+    const n = Math.min(nominalSpeed, tachometer(limit(dynamic.n + env.rpmRipple, 0, nominalSpeed), env));
+    const tStart = dynamic.energized ? sensed(circuit.gapPower / synchronousOmega, env, 11, 3) : 0;
+    return {
+      ...meter, n, temperature: env.temperature, runTime: dynamic.runTime,
+      iPeak: test === 'rotorStart' ? meter.i : dynamic.iPeak,
+      tStart: test === 'rotorStart' ? tStart : dynamic.tStart,
+      force: test === 'rotorStart' ? rounded(tStart / woundMotor.forceArm, 2) : null,
+      mode: test === 'direct' ? 'Δ 直接起动' : controls.mode === 0 ? 'Y 接起动' : 'Y → Δ',
+      startVoltage: dynamic.startVoltage,
+      switchCurrent: dynamic.switchCurrent,
+      rst: rotorSteps[controls.rst],
+      slip: (nominalSpeed - n) / nominalSpeed * 100,
+      torque: dynamic.energized && n > 0 ? Math.max(0, sensed(dynamic.load, env, 11, 3)) : 0,
+      ifield: sensed(dynamic.field, env, 10, 3)
+    };
+  }
+
+  function woundSpeed(source, torque, rst, env) {
+    if (!source) return 0;
+    let low = 0;
+    let high = Math.min(1, rotorResistance(woundMotor, env, rst) / 55);
+    const gapPower = (torque + 0.049) * synchronousOmega;
+    if (inductionCircuit(source, high, env, woundMotor, rst).gapPower < gapPower) return 0;
+    for (let i = 0; i < 18; i++) {
+      const middle = (low + high) / 2;
+      if (inductionCircuit(source, middle, env, woundMotor, rst).gapPower < gapPower) low = middle;
+      else high = middle;
+    }
+    return nominalSpeed * (1 - (low + high) / 2);
+  }
+
   function initialDynamics() {
-    return { energized: false, n: 0, voltage: 0, field: 0, fieldDirection: 0, load: 0, heat: 0, time: 0, angle: 0, overTime: 0, settling: 0 };
+    return {
+      energized: false, n: 0, voltage: 0, field: 0, fieldDirection: 0, load: 0, heat: 0, time: 0, angle: 0,
+      overTime: 0, settling: 0, iPeak: 0, tStart: 0, runTime: 0, startVoltage: 0, switchCurrent: null
+    };
   }
 
   function reading(lab, test, controls, dynamic, realism, seed) {
@@ -300,6 +358,7 @@
     if (test === 'polarity') return polarityTest(controls, dynamic, env);
     if (lab === 5) return generatorTest(test, controls, dynamic, env);
     if (lab === 7) return parameterTest(test, controls, dynamic, env);
+    if (lab === 9) return startSpeedTest(test, controls, dynamic, env);
     return motorTest(test, controls, dynamic, env);
   }
 
@@ -311,20 +370,40 @@
     const load = on ? controls.load ?? 0 : 0;
     dynamic.time += dt;
     dynamic.settling = Math.max(0, dynamic.settling - dt);
-    dynamic.voltage = approach(dynamic.voltage, volts, dt, 0.18);
+    dynamic.voltage = lab === 9 && startupTest(test) ? volts : approach(dynamic.voltage, volts, dt, 0.18);
     if (Math.abs(field - dynamic.field) > 0.0002) dynamic.fieldDirection = Math.sign(field - dynamic.field);
     dynamic.field = approach(dynamic.field, field, dt, 0.21);
     dynamic.load = approach(dynamic.load, load, dt, 0.24);
-    let target = 0;
-    if (on && test !== 'dc' && test !== 'static' && test !== 'locked' && test !== 'polarity') {
-      target = lab === 8 ? targetMotorSpeed(dynamic.voltage, load, env) : controls.n;
-      if (lab === 5) target -= 2.2 * env.variation * dynamic.load;
+    if (lab === 9 && on && startupTest(test)) {
+      const circuit = startSpeedCircuit(test, controls, dynamic, env);
+      const torque = circuit.gapPower / synchronousOmega;
+      if (dynamic.runTime === 0 || (dynamic.startVoltage > 0 && dynamic.runTime <= 2.3 &&
+        (test !== 'starDelta' || controls.mode === 0))) {
+        const meter = threePhase(circuit, env);
+        dynamic.iPeak = Math.max(dynamic.iPeak, meter.i);
+        if (dynamic.runTime === 0) {
+          dynamic.tStart = sensed(torque, env, 11, 3);
+          dynamic.startVoltage = meter.u;
+        }
+      }
+      dynamic.n = limit(dynamic.n + (torque - 0.049) / 0.012 * 60 / revolution * dt, 0, nominalSpeed);
+    } else {
+      let target = 0;
+      if (on && test === 'rotorSpeed') {
+        target = woundSpeed(dynamic.voltage * (1 + env.voltageDrift), dynamic.load, rotorSteps[controls.rst], env);
+      } else if (on && !['dc', 'static', 'locked', 'polarity', 'rotorStart'].includes(test)) {
+        target = lab === 8 ? targetMotorSpeed(dynamic.voltage, load, env) : controls.n;
+        if (lab === 5) target -= 2.2 * env.variation * dynamic.load;
+      }
+      dynamic.n = approach(dynamic.n, target, dt, target > 0 ? 0.56 : 0.42);
     }
-    dynamic.n = approach(dynamic.n, target, dt, target > 0 ? 0.56 : 0.42);
+    if (lab === 9 && on) dynamic.runTime += dt;
     if (dynamic.n < 0.05) dynamic.n = 0;
     dynamic.angle = (dynamic.angle + (nominalSpeed - dynamic.n - env.rpmRipple) / 30 * revolution * dt) % revolution;
     const current = reading(lab, test, controls, dynamic, realism, seed).i ?? 0;
-    const thermalTarget = on ? limit(27 * (current / (lab === 8 ? motor.current : generator.current)) ** 2 + (dynamic.n > 0 ? 3 : 0), 0, 52) : 0;
+    const ratedCurrent = lab === 9 && !startupTest(test) ? woundMotor.current
+      : lab >= 8 ? motor.current : generator.current;
+    const thermalTarget = on ? limit(27 * (current / ratedCurrent) ** 2 + (dynamic.n > 0 ? 3 : 0), 0, 52) : 0;
     dynamic.heat = approach(dynamic.heat, thermalTarget, dt, on ? 68 : 94);
   }
 
@@ -340,7 +419,7 @@
   }
 
   globalThis.MachineLab = Object.freeze({
-    root3, generator, limit, rounded, approach,
+    root3, generator, woundMotor, rotorSteps, startupTest, limit, rounded, approach,
     environment, sensed, tachometer, threePhase, drivenGenerator, reading, advance, initialDynamics, linearFit
   });
 })();

@@ -21,6 +21,13 @@
 
   const gs = stator('DJ18', 'GS 定子绕组');
   const motor = stator('DJ16', 'M 定子绕组');
+  const woundStator = stator('DJ17', 'M 定子绕组');
+  const woundRotor = device('DJ17', 'M 转子滑环', phases.map((phase, index) => [
+    null, ['slip-' + phase, 'KLM'[index], phase]
+  ]));
+  const rotorBox = device('DJ17-1', '三相串电阻箱 · 0 / 2 / 5 / 15 Ω', phases.map((phase, index) => [
+    ['rb-in-' + phase, 'KLM'[index] + ' 进', phase], ['rb-out-' + phase, 'KLM'[index] + ' 星点端', 'neutral']
+  ]));
   const rotor = device('DJ18', 'GS 励磁绕组', [[['gf+', 'F+', 'field'], ['gf-', 'F−', 'return']]]);
   const ac = device('DD01', '三相调压电源', [
     [null, ['u', 'U', 'a']], [null, ['v', 'V', 'b']], [null, ['w', 'W', 'c']]
@@ -219,6 +226,37 @@
     ]));
   }
 
+  function startMain(winding, connection) {
+    const changeover = device('D51', 'S 三刀双掷换接开关', phases.flatMap((phase, index) => [
+      [['s-common-' + phase, 'XYZ'[index] + ' 公共', 'neutral'], ['s-y-' + phase, 'XYZ'[index] + ' Y 档', 'neutral']],
+      [null, ['s-d-' + phase, 'XYZ'[index] + ' Δ 档', phases[(index + 1) % 3]]]
+    ]));
+    const switchPairs = [
+      ...phases.flatMap((phase, index) => [
+        [tails[index], 's-common-' + phase], ['s-d-' + phase, heads[(index + 1) % 3]]
+      ]),
+      ['s-y-a', 's-y-b'], ['s-y-b', 's-y-c']
+    ];
+    const switched = connection === 'switch';
+    const note = switched
+      ? '将 X/Y/Z 接 S 的公共端，Y 档三端并接，Δ 档依次接 B/C/A。合闸前将 S 置 Y 接。'
+      : connection === 'star' ? '将 X/Y/Z 接成星点。' : '将 A–Z、B–X、C–Y 分别用跳线接成 Δ。';
+    return group(winding.code + ' 三相主回路', 'D32 串入三相，D33 测三组线电压。' + note,
+      [[ac, lineVoltage], [current, winding], ...(switched ? [[changeover]] : [])], fixed([
+        ...lineVoltagePairs(['u', 'v', 'w']),
+        ...phases.flatMap((phase, index) => [
+          ['uvw'[index], phase + 'i'], [phase + 'o', heads[index]]
+        ]),
+        ...(switched ? switchPairs : connection === 'star' ? star : delta)
+      ]), switched ? { label: '开关 S', options: ['Y 接', 'Δ 接'], required: 'Y 接' } : undefined);
+  }
+
+  const rotorResistance = group('DJ17 转子串电阻回路', '滑环 K、L、M 分别串入 DJ17-1 的对应电阻支路，并接三个星点端。三相档位在操作台联动。',
+    [[woundRotor, rotorBox]], fixed([
+      ...phases.map(phase => ['slip-' + phase, 'rb-in-' + phase]),
+      ['rb-out-a', 'rb-out-b'], ['rb-out-b', 'rb-out-c']
+    ]));
+
   function dynamometer() {
     const loadR = device('D42', 'Rᴸ · 1800 Ω + 450 Ω', [
       [['rl1', '1800 首', 'dc'], ['rl2', '1800 尾', 'dc']],
@@ -280,6 +318,17 @@
       noLoad: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表。DJ23 不接入空载回路。'),
       locked: motorLayout('测量回路同图 8-1，仍接成 Δ。仿真台已锁定转子，本分项使用三相低压给定。'),
       load: motorLayout('按图 8-1 接成 Δ。A、C 链路各接一只瓦特表，再接同轴 DJ23 的测功回路。', true)
+    },
+    9: {
+      direct: { reference: '指导书图 9-1', groups: { stator: startMain(motor, 'delta') } },
+      starDelta: { reference: '指导书图 9-2', groups: { stator: startMain(motor, 'switch') } },
+      rotorStart: {
+        reference: '指导书图 9-3', groups: { stator: startMain(woundStator, 'star'), rotor: rotorResistance }
+      },
+      rotorSpeed: {
+        reference: '指导书图 9-3 · DJ23 测功机',
+        groups: { stator: startMain(woundStator, 'star'), rotor: rotorResistance, load: dynamometer() }
+      }
     }
   };
 

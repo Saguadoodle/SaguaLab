@@ -12,7 +12,7 @@
   };
   const sessionSeed = Math.random() * 2 * Math.PI;
   const createSession = id => new globalThis.MachineExperimentSession(id, sessionSeed + id);
-  const sessions = new Map([5, 7, 8].map(id => [id, createSession(id)]));
+  const sessions = new Map([5, 7, 8, 9].map(id => [id, createSession(id)]));
   const simulation = globalThis.machineLabSimulation;
   const realismControl = byId('simulation-realism');
   const storageKey = 'machine-lab-simulation';
@@ -74,7 +74,7 @@
   }
 
   function navigate(requested) {
-    const key = /^#lab-([5678])$/.exec(location.hash);
+    const key = /^#lab-([56789])$/.exec(location.hash);
     const next = typeof requested === 'number' ? requested : key ? Number(key[1]) : 6;
     if (active === next) return;
     active = next;
@@ -94,7 +94,7 @@
     const lab = labs[active];
     const spec = session.spec;
     const selectedTab = document.activeElement?.dataset?.unitTest;
-    text('unit-number', '实验' + ({ 5: '五', 7: '七', 8: '八' })[active]);
+    text('unit-number', '实验' + ({ 5: '五', 7: '七', 8: '八', 9: '九' })[active]);
     text('unit-title', lab.name);
     text('unit-lead', lab.description);
     text('unit-rating', lab.rating);
@@ -120,14 +120,18 @@
       node.textContent = label;
       return node;
     }));
-    byId('unit-knobs').innerHTML = spec.controls.filter(control => !control.options)
+    byId('unit-knobs').innerHTML = spec.controls.filter(control => !control.options || control.live)
       .map(control => controlHTML(control, session.controls[control.key])).join('');
     byId('unit-knobs').querySelectorAll('input[type=range]').forEach(ui.refreshDial);
     byId('unit-meters').innerHTML = spec.meters.map(field =>
       '<div class="readout"><div class="label">' + field.name + '</div><output data-meter="' + field.key +
       '">—</output><span class="unit">' + field.unit + '</span></div>').join('');
     outputs = new Map([...byId('unit-meters').querySelectorAll('[data-meter]')].map(output => [output.dataset.meter, output]));
-    byId('unit-trace-wrap').hidden = session.test !== 'slip';
+    const starting = machine.startupTest(session.test);
+    byId('unit-trace-wrap').hidden = session.test !== 'slip' && !starting;
+    const traceName = starting ? '起动电流波形' : '定子电流包络';
+    byId('unit-trace').setAttribute('aria-label', traceName + '，横轴秒，纵轴安培');
+    text('unit-trace-caption', traceName + ' I (A) · t (s)');
     byId('unit-strobe').hidden = session.test !== 'strobe';
 
     const plotSelect = byId('unit-plot-select');
@@ -150,6 +154,12 @@
   function controlHTML(control, value) {
     const id = 'unit-value-' + control.key;
     const label = '<label for="' + id + '">' + control.name + '</label>';
+    if (control.options) {
+      const options = control.options.map((name, index) =>
+        '<option value="' + index + '"' + (index === value ? ' selected' : '') + '>' + name + '</option>').join('');
+      return '<div class="unit-knob">' + label + '<select class="unit-select" id="' + id +
+        '" data-knob="' + control.key + '">' + options + '</select></div>';
+    }
     const bounds = ' min="' + control.min + '" max="' + control.max + '" step="' + control.step + '" value="' + value + '"';
     return '<div class="unit-knob">' + label +
       ui.dial('<input type="range" aria-label="' + control.name + '旋钮" data-slider="' + control.key + '"' + bounds + '>') +
@@ -176,6 +186,9 @@
     const connected = session.connection.ready;
     const moving = !energized && n > 5;
     wiringPanel.updateLock(session);
+    for (const control of spec.controls) {
+      if (control.live) syncKnob(control.key, session);
+    }
     for (const field of spec.meters) {
       const output = outputs.get(field.key);
       const value = valueText(r[field.key], field);
@@ -197,9 +210,10 @@
     byId('unit-capture').disabled = Boolean(c);
     byId('unit-progress').hidden = !c;
     byId('unit-progress').value = c ? c.elapsed / c.duration : 0;
+    const heatWarning = energized && session.test === 'rotorStart' && r.runTime >= 8 ? ' · 即将触发堵转过热保护' : '';
     text('unit-ready', c ? '采样剩余 ' + Math.max(0, c.duration - c.elapsed).toFixed(1) + ' s'
-      : energized ? (prompt || '工况可记录。') : connected ? '接线就绪，可以上电。' : '请先到接线台完成各组连线。');
-    if (session.test === 'slip') drawTrace(session);
+      : energized ? (prompt || '工况可记录。') + heatWarning : connected ? '接线就绪，可以上电。' : '请先到接线台完成各组连线。');
+    if (session.test === 'slip' || machine.startupTest(session.test)) drawTrace(session);
     if (session.test === 'strobe') {
       const degrees = energized && n > 100 && !motion.matches ? -session.dynamics.angle * 90 / Math.PI : 0;
       byId('unit-disc').style.transform = 'rotate(' + degrees + 'deg)';
@@ -426,7 +440,8 @@
     const key = input.dataset.knob;
     if (!key) return;
     const session = currentSession();
-    session.control(key, input.valueAsNumber);
+    session.control(key, input instanceof HTMLSelectElement ? Number(input.value) : input.valueAsNumber);
+    if (key === 'mode' && session.canWire) wiringPanel.refresh();
     syncKnob(key, session);
     renderLive();
   });

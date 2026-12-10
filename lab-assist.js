@@ -2,7 +2,7 @@
   'use strict';
 
   const machine = globalThis.MachineLab;
-  const { generator } = machine;
+  const { generator, rotorSteps, startupTest } = machine;
   const external = new Set(['external1', 'external08']);
   const generatedSource = '自动生成仿真';
   const assistedSource = '步骤辅助仿真';
@@ -17,6 +17,7 @@
     if (session.dynamics.energized) session.power();
     if (session.dynamics.n > 5) steady(session, 3.8);
     session.zeroControls();
+    if (session.test === 'starDelta') session.control('mode', 0);
   }
 
   function connect(session) {
@@ -48,7 +49,11 @@
     polarity: { voltage: 90 },
     noLoad: { voltage: 220 },
     locked: { voltage: 45 },
-    load: { voltage: 220, load: 0.67 }
+    load: { voltage: 220, load: 0.67 },
+    direct: { voltage: 220 },
+    starDelta: { voltage: 220 },
+    rotorStart: { voltage: 180, rst: 0 },
+    rotorSpeed: { voltage: 220, load: 0.48, rst: 0 }
   };
 
   function ratedField(session) {
@@ -70,6 +75,22 @@
   }
 
   function setCondition(session, requested, isExample = false) {
+    if (startupTest(session.test)) {
+      stop(session);
+      if (!connect(session)) return false;
+      session.control('voltage', requested.voltage);
+      if (!session.power()) return false;
+      for (let elapsed = 0; elapsed < 22 && session.dynamics.energized; elapsed++) {
+        steady(session, 1);
+        if (session.dynamics.n >= 1350 && session.dynamics.settling <= 0.04 && session.lastSpeedRate <= 3) break;
+      }
+      if (session.test === 'starDelta') {
+        if (!session.control('mode', 1)) return false;
+        steady(session, 2);
+      }
+      return session.dynamics.energized;
+    }
+    if (session.test === 'rotorStart') stop(session);
     const { pair, reversed, ...values } = requested;
     if ((pair !== undefined && pair !== session.controls.pair) ||
         (reversed !== undefined && reversed !== session.controls.reversed)) {
@@ -83,6 +104,12 @@
       values.field = first.settingField;
       if (isExample) values.load = 0.27;
     }
+    if (session.test === 'rotorSpeed' && isExample) {
+      const reference = session.station.rows.find(row => row.realism === session.realism && row.source !== generatedSource);
+      if (reference) values.load = reference.settingLoad;
+      values.rst = session.controls.rst;
+    }
+    if (session.test === 'rotorStart' && isExample) values.rst = session.controls.rst;
     for (const [control, value] of Object.entries(values)) session.control(control, value);
     steady(session);
     if (!first && (external.has(session.test) || session.test === 'regulate')) ratedField(session);
@@ -147,6 +174,12 @@
       case 'load':
       case 'strobe':
         return [...sweep('load', [0.76, 0.65, 0.54, 0.42, 0.31, 0.20, 0.10], 0.012, { voltage: 220 }), { voltage: 220, load: 0 }];
+      case 'direct':
+      case 'starDelta':
+        return [110, 150, 180, 220].map(voltage => ({ voltage }));
+      case 'rotorStart':
+      case 'rotorSpeed':
+        return rotorSteps.map((_, rst) => ({ ...example[test], rst }));
       default:
         return [];
     }

@@ -1,6 +1,6 @@
 # sync-generator-lab · 电机学虚拟实验台 AI 协作规则
 
-本仓库是《电机学》纯静态虚拟实验台（GitHub Pages 部署），覆盖实验五（三相同步发电机运行特性）、实验六（三相同步发电机并联运行）、实验七（三相同步电机参数测定）与实验八（三相鼠笼异步电动机工作特性），支持逐端子接线、拟真度调节、步骤引导、特性曲线绘制及 `.xlsx` / CSV 导出。
+本仓库是《电机学》纯静态虚拟实验台（GitHub Pages 部署），覆盖实验五（三相同步发电机运行特性）、实验六（三相同步发电机并联运行）、实验七（三相同步电机参数测定）、实验八（三相鼠笼异步电动机工作特性）与实验九（三相异步电动机起动与调速），支持逐端子接线、拟真度调节、步骤引导、特性曲线绘制及 `.xlsx` / CSV 导出。
 
 ## 协作工作流（Plan → Execute → Review）
 
@@ -22,12 +22,12 @@
 | `excel.js` | 纯前端 `.xlsx`（OpenXML/ZIP）与表格导出工具，零外部依赖 |
 | `lab-ui.js` | `globalThis.MachineLabUi`：特性曲线与通用仪表/表格 UI 渲染 |
 | `wiring.js` | `globalThis.MachineLabWiring`：并查集连通判定、五色导线配色及 D34-3 瓦特表 `U1`/`U2` 独立蓝孔端子定义 |
-| `experiment-settings.js` | `globalThis.MachineLabSettings`：实验五、七、八分项配置、限值与绕组元数据 |
-| `experiment-wiring.js` | `globalThis.MachineExperimentWiring`：实验五、七、八各分项接线拓扑、校验与示范线定义 |
-| `experiment-session.js` | `globalThis.MachineExperimentSession`：实验五、七、八运行状态机、采样记录与数据来源标注 |
+| `experiment-settings.js` | `globalThis.MachineLabSettings`：实验五、七、八、九分项配置、限值与绕组元数据 |
+| `experiment-wiring.js` | `globalThis.MachineExperimentWiring`：实验五、七、八、九各分项接线拓扑、校验与示范线定义 |
+| `experiment-session.js` | `globalThis.MachineExperimentSession`：实验五、七、八、九运行状态机、采样记录与数据来源标注 |
 | `lab-assist.js` | `globalThis.MachineLabAssist`：原理说明、步骤导航与「跳过此步」前置补齐逻辑 |
-| `unit-wiring.js` | 实验五、七、八逐端子交互接线台 UI 控制器 |
-| `workbench.js` | 顶层工作台调度、`#lab-5`～`#lab-8` 哈希路由、拟真度滑块、本地状态存储与渲染循环 |
+| `unit-wiring.js` | 实验五、七、八、九逐端子交互接线台 UI 控制器 |
+| `workbench.js` | 顶层工作台调度、`#lab-5`～`#lab-9` 哈希路由、拟真度滑块、本地状态存储与渲染循环 |
 | `arcade.js` | 开发者名片弹窗与隐藏演示数据生成入口 |
 | `.nojekyll`、`assets/` | GitHub Pages 静态部署标记与静态图片资源 |
 
@@ -35,12 +35,13 @@
 
 1. **路由与部署兼容**：
    - 保持 `.nojekyll` 存在，确保直接打开 `index.html` 或通过 GitHub Pages 根路径/子路径访问均正常。
-   - 保持旧链接默认进入实验六，`#lab-5`、`#lab-6`、`#lab-7`、`#lab-8` 可直达对应实验。
+   - 保持旧链接默认进入实验六，`#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9` 可直达对应实验。
 2. **缓存刷新约定**：
    - `index.html` 引入外部 `.css` / `.js` 时统一携带版本查询参数（如 `?v=20261208.5`）。凡修改外部脚本或样式并准备发布时，须同步递增 `index.html` 中对应的 `?v=` 参数，避免 GitHub Pages 浏览器缓存导致脚本版本错配。
 3. **物理模型与教学口径**：
    - 同步发电机额定线电压 `220 V`、额定线电流 `0.45 A`（工作演示上限 `0.44 A`）、同步转速 `1500 r/min`、`50 Hz`；实验六教学有功基准 `150 W`、V 形曲线约 `75 W`。
    - 实验八按 `220 V`、Δ 接、4 极、`100 W`、`0.50 A` 计算，内部采用 Y 等效电路并在堵转数据按 Δ 接换回每相量。
+   - 实验九 DJ17 按 `220 V`、Y 接、4 极、`100 W`、`0.55 A` 计算，转子外串电阻为 0 / 2 / 5 / 15 Ω，堵转测力臂为 0.10 m，DJ23 励磁校正档为 50 mA。
    - 两瓦特表读数保留符号，总有功取两表代数和 `P = PⅠ + PⅡ`；D34-3 电压端子 `U1` 与 `U2` 蓝孔独立接线规则不可退化。
    - 拟真度 `0%`（理想模型）至 `100%`（`50%` 扰动系数的 1.6 倍）标定逻辑及记录表/导出文件中的拟真度与数据来源标注不可丢失。
 4. **代码风格**：
@@ -55,13 +56,13 @@
    for f in *.js; do node --check "$f" || exit 1; done
    ```
 2. **本地静态运行检查**：
-   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）依次访问 `#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`。
+   - 启动本地服务（如 `python3 -m http.server 8765`），在浏览器（优先使用 `ego-browser`）依次访问 `#lab-5`、`#lab-6`、`#lab-7`、`#lab-8`、`#lab-9`。
    - 确认开发者控制台无 JS 报错、无 404 资源请求。
    - 针对本次改动涉及的实验，实测对应核心链路（逐端子接线与检查、上电与参数调节、手动/辅助采样、特性曲线绘制、`.xlsx` 与 CSV 导出）。
 
 ## 版本迭代规范（SemVer）
 
-站点公开的哈希路由（`#lab-5`～`#lab-8`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
+站点公开的哈希路由（`#lab-5`～`#lab-9`）、导出表格列结构与核心实验流程属于版本兼容范围。同一版本包含多类变更时，按影响最高的级别递增：
 
 | 版本级别 | 判定标准 |
 | --- | --- |

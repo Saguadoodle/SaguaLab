@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101719">
 <title>电机学虚拟实验台</title>
-<meta name="description" content="电机学实验五至八，含同步发电机、并网、参数测量及鼠笼异步电动机。">
+<meta name="description" content="电机学实验五至九，含同步发电机、并网、参数测量、异步电动机工作特性、起动与调速。">
+<link rel="icon" type="image/jpeg" href="./assets/saguadoodle.jpg">
 <style>
 :root {
   color-scheme: dark;
@@ -295,8 +296,8 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   .progress-fill { transition: none; }
 }
 </style>
-<link rel="stylesheet" href="./workbench.css?v=20261208.5">
-<link rel="stylesheet" href="./instrument-panel.css?v=20261208.5">
+<link rel="stylesheet" href="./workbench.css?v=20261210.1">
+<link rel="stylesheet" href="./instrument-panel.css?v=20261210.1">
 </head>
 <body>
 <header class="top workbench-top">
@@ -325,6 +326,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
     <a class="lab-link" href="#lab-6" data-lab-link="6" aria-current="page"><span>实验六</span><strong>同步发电机并联运行</strong></a>
     <a class="lab-link" href="#lab-7" data-lab-link="7"><span>实验七</span><strong>同步电机参数测定</strong></a>
     <a class="lab-link" href="#lab-8" data-lab-link="8"><span>实验八</span><strong>鼠笼异步电动机工作特性</strong></a>
+    <a class="lab-link" href="#lab-9" data-lab-link="9"><span>实验九</span><strong>异步电动机起动与调速</strong></a>
   </nav>
 
   <section id="unit-lab" aria-labelledby="unit-title" hidden>
@@ -421,7 +423,7 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
         <div class="unit-readings" id="unit-meters"></div>
         <div id="unit-trace-wrap" hidden>
           <canvas class="unit-trace" id="unit-trace" role="img" aria-label="电流包络，横轴秒，纵轴安培"></canvas>
-          <p class="fine">定子电流包络 I (A) · t (s)</p>
+          <p class="fine" id="unit-trace-caption">定子电流包络 I (A) · t (s)</p>
         </div>
         <div class="unit-phase-rotor" id="unit-strobe" hidden>
           <div class="unit-rotor-disc" id="unit-disc" aria-hidden="true"></div>
@@ -767,10 +769,10 @@ dialog .actions { margin-top: 13px; justify-content: flex-end; }
   </form>
 </dialog>
 <!-- Load the lab scripts with the same release version to avoid mixing cached releases. -->
-<script src="./machines.js?v=20261208.5"></script>
-<script src="./excel.js?v=20261208.5"></script>
-<script src="./lab-ui.js?v=20261208.5"></script>
-<script src="./wiring.js?v=20261208.5"></script>
+<script src="./machines.js?v=20261210.1"></script>
+<script src="./excel.js?v=20261210.1"></script>
+<script src="./lab-ui.js?v=20261210.1"></script>
+<script src="./wiring.js?v=20261210.1"></script>
 <script>
 globalThis.machineLabSimulation = { realism: 0 };
 globalThis.downloadLabCsv = (() => {
@@ -2272,12 +2274,12 @@ function animate(now) {
 requestAnimationFrame(animate);
 })();
 </script>
-<script src="./experiment-settings.js?v=20261208.5"></script>
-<script src="./experiment-wiring.js?v=20261208.5"></script>
-<script src="./experiment-session.js?v=20261208.5"></script>
-<script src="./lab-assist.js?v=20261208.5"></script>
-<script src="./unit-wiring.js?v=20261208.5"></script>
-<script src="./workbench.js?v=20261208.5"></script>
-<script src="./arcade.js?v=20261208.5"></script>
+<script src="./experiment-settings.js?v=20261210.1"></script>
+<script src="./experiment-wiring.js?v=20261210.1"></script>
+<script src="./experiment-session.js?v=20261210.1"></script>
+<script src="./lab-assist.js?v=20261210.1"></script>
+<script src="./unit-wiring.js?v=20261210.1"></script>
+<script src="./workbench.js?v=20261210.1"></script>
+<script src="./arcade.js?v=20261210.1"></script>
 </body>
 </html>

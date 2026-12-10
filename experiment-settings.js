@@ -1,12 +1,12 @@
 (() => {
   'use strict';
 
-  const { generator } = globalThis.MachineLab;
+  const { generator, woundMotor, rotorSteps } = globalThis.MachineLab;
   const generatorRating = `虚拟 GS · Y 接 · ${generator.voltage} V · ${generator.current.toFixed(2)} A · ${generator.speed} r/min`;
   const workingCurrent = generator.workingCurrent.toFixed(2);
   const f = (key, name, unit, places = 1) => ({ key, name, unit, places });
   const knob = (key, name, unit, min, max, step, initial = 0) => ({ key, name, unit, min, max, step, initial });
-  const choice = (key, name, options) => ({ key, name, options, initial: 0 });
+  const choice = (key, name, options, live = false) => ({ key, name, options, initial: 0, live });
 
   const fields = {
     n: f('n', '转速 n', 'r/min'), u: f('u', '线电压 U', 'V'), i: f('i', '平均线电流 I', 'A', 3),
@@ -28,13 +28,18 @@
     torque: f('torque', '轴上转矩 T₂', 'N·m', 3), p2: f('p2', '轴输出 P₂', 'W'), eta: f('efficiency', '效率 η', '%'),
     dynamometer: f('dynamometer', '测功机负载 I_F', 'A', 3),
     rk: f('rk', 'R_k', 'Ω', 2), xk: f('xk', 'X_k', 'Ω', 2), r2m: f('r2', 'R′₂', 'Ω', 2),
-    loss: f('residualLoss', 'P₀ − 定子铜耗', 'W')
+    loss: f('residualLoss', 'P₀ − 定子铜耗', 'W'),
+    iPeak: f('iPeak', '起动峰值 I_st', 'A', 3), tStart: f('tStart', '起动转矩 T_st', 'N·m', 3),
+    force: f('force', '测力计 F', 'N', 2), rst: f('rst', '每相附加电阻 R_st', 'Ω', 0),
+    mode: f('mode', '起动方式', ''), startVoltage: f('startVoltage', '合闸线电压 U_st', 'V'),
+    switchCurrent: f('switchCurrent', '换接电流 I_Δ', 'A', 3), runTime: f('runTime', '连续通电', 's')
   };
 
   const {
     n, u, i, ifield, p, pf, ua, ub, uc, ia, ib, ic, wa, wc, udc, idc, r, r20, temperature, pair, x, r2,
     rotor, axis, umin, umax, imin, imax, xd, xq, field, u1, i1, p1, slip, strobeSlip, marks, duration,
-    phaseSet, induced, joint, torque, p2, eta, dynamometer, rk, xk, r2m, voltageSq, loss
+    phaseSet, induced, joint, torque, p2, eta, dynamometer, rk, xk, r2m, voltageSq, loss,
+    iPeak, tStart, force, rst, mode, startVoltage, switchCurrent, runTime
   } = fields;
   const phaseVoltages = [ua, ub, uc, u];
   const phaseCurrents = [ia, ib, ic, i];
@@ -45,6 +50,23 @@
   const variac = (max, step = 1) => knob('voltage', '调压器给定', 'V', 0, max, step);
   const motorLoad = knob('load', '测功机负载设定', 'N·m', 0, 1.09, 0.005);
   const windingNames = ['A–X', 'B–Y', 'C–Z'];
+  const rotorResistance = choice('rst', '转子电阻（每相）', rotorSteps.map(value => value + ' Ω'), true);
+  const speedResistance = { ...rst, name: '每相附加电阻 r_st' };
+  const calibratedField = { ...ifield, name: '测功机励磁 I_f（50 mA 校正档）' };
+
+  function startup(starDelta) {
+    return {
+      label: starDelta ? 'Y–Δ 换接起动' : 'Δ 直接起动',
+      circuit: ['DD01 三相调压器', 'D32 · D33', starDelta ? 'DJ16 · D51 换接开关' : 'DJ16 定子 · Δ'],
+      controls: starDelta ? [variac(220), choice('mode', '开关 S', ['Y 接', 'Δ 接'], true)] : [variac(220)],
+      meters: [u, i, n, iPeak, tStart, ...(starDelta ? [switchCurrent] : [])],
+      table: [mode, startVoltage, iPeak, tStart, ...(starDelta ? [switchCurrent] : [])],
+      plot: [startVoltage, iPeak, tStart],
+      instruction: '先从零调压至 220 V（降压试验可用 110–219 V），断电并等转子停稳。保持调压器设定，再合闸捕获起动峰值。' +
+        (starDelta ? '合闸前将 S 置 Y 接，等待转速稳定后换至 Δ，再记录。' : '待转速稳定后记录。'),
+      point: '观察 I(t) 起动波形。在相同电压下比较两种起动方式，Y 接的起动线电流和转矩约为 Δ 接的 1/3。'
+    };
+  }
 
   function dc(max) {
     return {
@@ -229,6 +251,36 @@
           plot: [p2, eta, slip, p, i, pf, n, torque],
           instruction: '保持端电压约 220 V。逐步调节测功机负载，由重载向空载记录转矩、转速、功率与电流。',
           point: 'P₂=2πnT₂/60，η=P₂/P，s=(1500−n)/1500。曲线按轴输出功率排列。'
+        }
+      }
+    },
+    9: {
+      name: '三相异步电动机的起动与调速',
+      description: '比较鼠笼机的直接起动与 Y–Δ 换接起动，再测线绕机转子串电阻对起动和稳态调速的影响。',
+      rating: `虚拟 DJ17 · Y 接 · ${woundMotor.voltage} V · ${woundMotor.current.toFixed(2)} A · ${woundMotor.power} W · ${woundMotor.poles} 极`,
+      first: 'direct',
+      tests: {
+        direct: startup(false),
+        starDelta: startup(true),
+        rotorStart: {
+          label: '转子串电阻起动',
+          circuit: ['DD01 三相调压器', 'DJ17 定子 · Y', 'DJ17-1 转子电阻箱', '转子锁定 · 0.10 m 测力臂'],
+          controls: [variac(184), rotorResistance],
+          meters: [u, rst, force, iPeak, tStart, runTime],
+          table: [rst, force, iPeak, tStart],
+          plot: [rst, tStart, iPeak, force],
+          instruction: '定子由零升压至约 180 V，转子保持锁定。每相电阻依次取 0、2、5、15 Ω，读数稳定后记录。8 秒提示，连续通电 10 秒自动断电。',
+          point: '表 9-1。力臂为 0.10 m，T_st = F × 0.10。比较各档的起动电流和起动转矩。'
+        },
+        rotorSpeed: {
+          label: '转子串电阻调速',
+          circuit: ['DD01 三相调压器', 'DJ17 定子 · Y', 'DJ17-1 转子电阻箱', 'DJ23 · I_f = 50 mA'],
+          controls: [variac(224), knob('load', '恒转矩负载 T₂', 'N·m', 0, 0.65, 0.005), rotorResistance],
+          meters: [u, i, torque, n, slip, calibratedField],
+          table: [speedResistance, u, torque, n, slip, i, calibratedField],
+          plot: [speedResistance, n, slip, i],
+          instruction: '定子由零升压至约 220 V，测功机采用 50 mA 校正档。设定并保持 T₂，依次切换每相电阻 0、2、5、15 Ω，待转速稳定后记录。',
+          point: '表 9-2。保持 U 和 T₂ 恒定，比较转速 n 及转差率 s = (1500 − n) / 1500。'
         }
       }
     }
