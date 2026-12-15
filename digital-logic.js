@@ -255,7 +255,7 @@
       name: '集成计数器及其设计应用',
       description: '测试 74LS161 的清零、预置、计数和保持功能，用 74LS20 构成反馈通路，观察模 9、模 10 和模 7 的状态循环。',
       rating: 'THDL-1 实验箱 · 74LS161 (DIP-16) · 74LS20 (DIP-14) · Vcc = +5 V',
-      first: 'cnt-func',
+      first: 'cnt-mod7',
       guide: {
         title: '实验十六 · 集成计数器及其设计应用',
         principle: '74LS161 是四位同步二进制计数器。RD̄ 为低时立即清零。RD̄ 为高时，CP 上升沿按 LD̄ 与 ET、EP 的电平选择预置、加一或保持。ET 为高且 Q3Q2Q1Q0 = 1111 时，CO 为高。',
