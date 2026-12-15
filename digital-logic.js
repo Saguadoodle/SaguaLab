@@ -28,6 +28,85 @@
     return { y1, y2, y3, y };
   }
 
+  const counterDefaults = Object.freeze({
+    q: 0, cp: 0, rdBar: 1, ldBar: 1, et: 1, ep: 1, d0: 0, d1: 0, d2: 0, d3: 0
+  });
+  const counterFeedback = {
+    'cnt-clear': [{ name: '模 9 · 反馈清零', input: 'rdBar', bits: [0, 3] }],
+    'cnt-load': [{ name: '模 10 · 反馈预置', input: 'ldBar', bits: [0, 3] }],
+    'cnt-mod7': [
+      { name: '方案 A · 反馈预置', input: 'ldBar', bits: [1, 2] },
+      { name: '方案 B · 反馈清零', input: 'rdBar', bits: [0, 1, 2] }
+    ]
+  };
+
+  function eval74LS161State(state = {}) {
+    const inputs = { ...counterDefaults, ...state };
+    const q = inputs.rdBar === 0 ? 0 : inputs.q & 15;
+    return {
+      ...inputs, q,
+      q0: q & 1, q1: (q >> 1) & 1, q2: (q >> 2) & 1, q3: (q >> 3) & 1,
+      co: Number(inputs.et === 1 && q === 15)
+    };
+  }
+
+  function step74LS161(prev, inputs) {
+    const next = { ...counterDefaults, ...prev, ...inputs, q: eval74LS161State(prev).q };
+    if (next.rdBar === 1 && !prev?.cp && next.cp === 1) {
+      if (next.ldBar === 0) {
+        next.q = (next.d3 << 3) | (next.d2 << 2) | (next.d1 << 1) | next.d0;
+      } else if (next.et === 1 && next.ep === 1) {
+        next.q = (next.q + 1) & 15;
+      }
+    }
+    return eval74LS161State(next);
+  }
+
+  function counterWaveform(testKey, presetIndex = 0) {
+    const settings = counterFeedback[testKey];
+    const { name, input, bits } = settings[presetIndex] ?? settings[0];
+    const mask = bits.reduce((value, bit) => value | (1 << bit), 0);
+    const feedback = q => Number((q & mask) !== mask);
+    const frames = [];
+    let state = eval74LS161State();
+    do {
+      const fb = feedback(state.q);
+      frames.push({ ...state, [input]: fb, cp: 1, step: frames.length, fb, scheme: name, transientQ: null });
+      state = step74LS161({ ...state, cp: 0 }, { cp: 1, [input]: fb });
+      if (input === 'rdBar' && feedback(state.q) === 0) {
+        // The decoded state exists briefly after the wrapping edge into t0.
+        frames[0].transientQ = state.q;
+        state = step74LS161(state, { rdBar: 0 });
+      }
+    } while (state.q !== 0);
+    return frames.map(frame => ({
+      ...frame, transientBits: frame.transientQ?.toString(2).padStart(4, '0') ?? '—'
+    }));
+  }
+
+  const counterData = [0, 1, 2, 3].map(bit => ({ key: 'd' + bit, label: 'D' + bit, hint: '预置数据位 ' + bit }));
+  const counterSwitches = [
+    { key: 'rdBar', label: 'RD̄', hint: '0 异步清零' },
+    { key: 'ldBar', label: 'LD̄', hint: '0 同步预置' },
+    { key: 'et', label: 'ET', hint: '1 允许计数与进位' },
+    { key: 'ep', label: 'EP', hint: '1 允许计数' },
+    ...counterData
+  ];
+  const counterLeds = [3, 2, 1, 0].map(bit => ({ key: 'q' + bit, label: 'Q' + bit }));
+  counterLeds.push({ key: 'co', label: 'CO（进位）' });
+
+  function counterCycle(label, instruction, point) {
+    return {
+      label, mode: 'counter-cycle', leds: counterLeds,
+      columns: [
+        { key: 'scheme', label: '反馈方案' }, { key: 'step', label: '节拍 t' }, { key: 'cp', label: 'CP（高相）' },
+        ...counterLeds, { key: 'q', label: '十进制' }, { key: 'fb', label: '反馈电平' },
+        { key: 'transientBits', label: '回零沿瞬态' }
+      ],
+      instruction, point
+    };
+  }
+
   // Q1 has the highest frequency (LSB: A0 / C), Q2 = Q1/2 (A1 / B), Q3 = Q1/4 (A2 / A).
   function dividerState(step) {
     const s = ((step % 8) + 8) % 8;
@@ -170,6 +249,45 @@
         }
       }
     },
+    16: {
+      id: 16,
+      number: '实验十六',
+      name: '集成计数器及其设计应用',
+      description: '测试 74LS161 的清零、预置、计数和保持功能，用 74LS20 构成反馈通路，观察模 9、模 10 和模 7 的状态循环。',
+      rating: 'THDL-1 实验箱 · 74LS161 (DIP-16) · 74LS20 (DIP-14) · Vcc = +5 V',
+      first: 'cnt-func',
+      guide: {
+        title: '实验十六 · 集成计数器及其设计应用',
+        principle: '74LS161 是四位同步二进制计数器。RD̄ 为低时立即清零。RD̄ 为高时，CP 上升沿按 LD̄ 与 ET、EP 的电平选择预置、加一或保持。ET 为高且 Q3Q2Q1Q0 = 1111 时，CO 为高。',
+        steps: [
+          '按图 16-3 接线，验证异步清零、同步预置、使能计数与保持，观察 Q0–Q3 和 CO。',
+          '按图 16-2a 将 Q3、Q0 送入与非门，输出反馈至 RD̄。逐拍观察模 9 循环及回零瞬态。',
+          '按图 16-2b 将同一译码结果反馈至 LD̄，D0–D3 接地。观察模 10 循环与同步回零。',
+          '设计模 7 电路，比较预置法与清零法。任选输出观测重复周期，核对完整状态循环每 7 个 CP 脉冲重复一次。'
+        ],
+        analysis: '思考题（图 16-6）：两片 74LS161 共用 CP 时，分析低位片 CO 如何通过高位片使能端控制进位，以及高位片在哪个时钟沿加一。'
+      },
+      tests: {
+        'cnt-func': {
+          label: '74LS161 功能测试', mode: 'counter-func', switches: counterSwitches, leds: counterLeds,
+          columns: [
+            ...counterSwitches, { key: 'edge', label: 'CP 事件' }, { key: 'prevQ', label: '原状态（十进制）' },
+            ...counterLeds, { key: 'q', label: '十进制' }
+          ],
+          instruction: '按图 16-3 将控制与数据输入接 0/1 开关。上电后用 CP ↑ 验证计数、保持与同步预置，再将 RD̄ 置 0 观察立即清零。',
+          point: 'LD̄ = 0 时，上升沿优先预置；LD̄ = 1 时，ET、EP 均为 1 才计数。CO 由 ET 与当前状态决定。'
+        },
+        'cnt-clear': counterCycle('反馈清零 · 模 9',
+          '按图 16-2a 将 Q0、Q3 译码后反馈至 RD̄。单步输入 CP，观察 0–8 的稳定状态。',
+          '译码到 1001 时，RD̄ 短暂变低并立即清零；1001 只在回零沿短暂出现。'),
+        'cnt-load': counterCycle('反馈预置 · 模 10',
+          '按图 16-2b 将 Q0、Q3 译码后反馈至 LD̄，并将 D0–D3 接 GND。单步输入 CP，观察 0–9 的稳定状态。',
+          '1001 使 LD̄ 置低，计数器在下一次 CP 上升沿才预置为 0000。'),
+        'cnt-mod7': counterCycle('模 7 计数 / 分频',
+          '在断电时选择方案并按对应接线图连线。单步或自动输入 CP，核对每 7 个脉冲重复一次。',
+          '预置法在 0110 译码，下一上升沿回零；清零法在 0111 译码并立即回零。')
+      }
+    },
     26: {
       id: 26,
       number: '实验二十六',
@@ -242,6 +360,11 @@
 
   function evaluate(labId, testKey, state) {
     const spec = labs[labId].tests[testKey];
+    if (labId === 16) {
+      if (testKey === 'cnt-func') return eval74LS161State(state);
+      const frames = counterWaveform(testKey, state.presetIndex);
+      return frames[(state.step ?? 0) % frames.length];
+    }
     if (labId === 14) {
       if (testKey === 'mux-seq') {
         const div = dividerState(state.step ?? 0);
@@ -277,6 +400,22 @@
   }
 
   function generateTruthTable(labId, testKey, seqIndex = 0) {
+    if (labId === 16) {
+      if (testKey === 'cnt-func') {
+        const cases = [
+          [9, { rdBar: 0, ldBar: 0, cp: 0 }],
+          [9, { ldBar: 0, cp: 0, d3: 1, d1: 1 }],
+          [9, { ldBar: 0, cp: 1, d3: 1, d1: 1, et: 0, ep: 0 }],
+          [15, { cp: 1, et: 0 }],
+          [15, { cp: 1, ep: 0 }],
+          ...Array.from({ length: 16 }, (_, q) => [q, { cp: 1 }])
+        ];
+        return cases.map(([q, inputs]) => ({
+          ...step74LS161({ q, cp: 0 }, inputs), prevQ: q, edge: inputs.cp ? '↑' : '无'
+        }));
+      }
+      return counterWaveform(testKey, seqIndex);
+    }
     if (labId === 14) {
       if (testKey === 'mux-func') {
         const rows = [
@@ -305,6 +444,11 @@
   globalThis.DigitalLab = Object.freeze({
     labs,
     seqPresets,
+    counterDefaults,
+    counterFeedback,
+    eval74LS161State,
+    step74LS161,
+    counterWaveform,
     eval74LS151,
     evalMajority74LS20,
     dividerState,

@@ -13,7 +13,7 @@
       id: 'digital',
       name: '数字电子技术实验',
       status: 'active',
-      labs: [14, 26],
+      labs: [14, 16, 26],
       defaultLab: 14
     },
     {

@@ -101,7 +101,10 @@
   .dig-switches, .dig-leds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-#digital-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#digital-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) {
+  #digital-nav { grid-template-columns: minmax(0, 1fr); }
+}
 .dig-intro-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dig-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin: 12px 0; }
 .dig-switch { display: grid; gap: 4px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: #141d20; color: var(--text); text-align: left; cursor: pointer; }
@@ -111,6 +114,8 @@
 .dig-switch[aria-pressed="true"] .dig-sw-val { color: var(--accent); }
 .dig-dynamic-bar { display: grid; gap: 10px; margin: 12px 0; }
 .dig-seq-field { display: flex; align-items: center; gap: 10px; font-size: .875rem; }
+.dig-hex-badge { display: inline-flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #131b1d; color: var(--muted); font-size: .875rem; }
+.dig-hex-badge output { display: inline-block; min-width: 2ch; color: var(--accent); font: 700 1.25rem var(--mono); text-align: right; }
 .dig-leds { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin: 10px 0 12px; }
 .dig-led { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #131b1d; }
 .dig-led-bulb { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; background: #2c383b; border: 1px solid #485b60; }

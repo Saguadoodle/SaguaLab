@@ -2,7 +2,7 @@
   'use strict';
 
   const { nodeMap, checkConnections, terminalColors } = globalThis.MachineLabWiring;
-  const { seqPresets } = globalThis.DigitalLab;
+  const { seqPresets, counterFeedback } = globalThis.DigitalLab;
 
   const device = (code, title, rows) => ({ code, title, rows });
 
@@ -155,6 +155,55 @@
     ]));
   }
 
+  const chip74LS161 = device('74LS161', 'DIP-16 同步计数器', [
+    [['cnt-rd', '1 · RD̄', 'neutral'], ['cnt-vcc', '16 · Vcc', 'dc']],
+    [['cnt-cp', '2 · CP', 'blue'], ['cnt-co', '15 · CO', 'field']],
+    [['cnt-d0', '3 · D0', 'field'], ['cnt-q0', '14 · Q0', 'c']],
+    [['cnt-d1', '4 · D1', 'field'], ['cnt-q1', '13 · Q1', 'b']],
+    [['cnt-d2', '5 · D2', 'field'], ['cnt-q2', '12 · Q2', 'a']],
+    [['cnt-d3', '6 · D3', 'field'], ['cnt-q3', '11 · Q3', 'field']],
+    [['cnt-ep', '7 · EP', 'field'], ['cnt-et', '10 · ET', 'field']],
+    [['cnt-gnd', '8 · GND', 'return'], ['cnt-ld', '9 · LD̄', 'neutral']]
+  ]);
+
+  const counterNand = chip74LS20('fb', 'DIP-14 反馈门 (3/11 空脚)');
+  const counterClock = device('THDL-1', '时钟源', [[null, ['cp', 'CP 脉冲', 'blue']]]);
+  const counterControl = [['rd', 'RD̄'], ['ld', 'LD̄'], ['et', 'ET'], ['ep', 'EP']];
+  const counterData = [0, 1, 2, 3].map(bit => ['d' + bit, 'D' + bit]);
+  const counterOutputs = [0, 1, 2, 3].map(bit => ['q' + bit, 'Q' + bit]).concat([['co', 'CO']]);
+  const counterLeds = device('THDL-1', 'LED 0/1 显示',
+    counterOutputs.map(([id, label]) => [['led-' + id, label + ' 灯', 'field'], null]));
+  const counterSwitches = pins => device('THDL-1', '0/1 逻辑开关',
+    pins.map(([id, label]) => [null, ['sw-' + id, label + ' 开关', 'field']]));
+  const counterSupply = [['vcc', 'cnt-vcc'], ['gnd', 'cnt-gnd'], ['cp', 'cnt-cp']];
+  const counterDisplay = counterOutputs.map(([id]) => ['cnt-' + id, 'led-' + id]);
+
+  function counterCycleGroups(testKey) {
+    const variants = counterFeedback[testKey].map(({ input, bits }, presetIndex) => {
+      const clear = input === 'rdBar';
+      const pairs = [
+        ['vcc', 'fb-p14'], ['gnd', 'fb-p7'],
+        ...[1, 2, 4, 5].map((pin, index) => [
+          index < bits.length ? 'cnt-q' + bits[index] : 'vcc', 'fb-p' + pin
+        ]),
+        ['fb-p6', clear ? 'cnt-rd' : 'cnt-ld'],
+        ['vcc', clear ? 'cnt-ld' : 'cnt-rd'],
+        // Tie unused data inputs low in the clear circuit as well.
+        ...counterData.map(([id]) => ['gnd', 'cnt-' + id])
+      ];
+      return { settings: { presetIndex }, pairs };
+    });
+    return {
+      ctrl: group('电源、时钟与显示',
+        '接通 74LS161 电源，CP 接时钟源，ET 和 EP 接 +5 V，Q0–Q3 与 CO 接显示灯。',
+        [[powerModule, counterClock], [chip74LS161], [counterLeds]],
+        fixed([...counterSupply, ['vcc', 'cnt-et'], ['vcc', 'cnt-ep'], ...counterDisplay])),
+      feedback: group('74LS20 反馈接线',
+        '按下方接线表连接门 1。剩余门 1 输入和未使用的控制端接 +5 V，D0–D3 接 GND。',
+        [[powerModule], [chip74LS161, counterNand]], variants)
+    };
+  }
+
   const layouts = {
     14: {
       'mux-func': {
@@ -186,6 +235,22 @@
         }
       }
     },
+    16: {
+      'cnt-func': {
+        reference: '指导书图 16-3 · 74LS161 功能测试',
+        groups: {
+          ctrl: group('电源与控制端', '接通电源与 CP 时钟源，将 RD̄、LD̄、ET、EP 分别接至 0/1 开关。',
+            [[powerModule, counterClock, counterSwitches(counterControl)], [chip74LS161]],
+            fixed([...counterSupply, ...counterControl.map(([id]) => ['sw-' + id, 'cnt-' + id])])),
+          data: group('预置数据与 LED', 'D0–D3 接 0/1 开关，Q0–Q3 与 CO 接对应 LED。',
+            [[counterSwitches(counterData)], [chip74LS161], [counterLeds]],
+            fixed([...counterData.map(([id]) => ['sw-' + id, 'cnt-' + id]), ...counterDisplay]))
+        }
+      },
+      'cnt-clear': { reference: '指导书图 16-2a · 反馈清零', groups: counterCycleGroups('cnt-clear') },
+      'cnt-load': { reference: '指导书图 16-2b · 反馈预置', groups: counterCycleGroups('cnt-load') },
+      'cnt-mod7': { reference: '实验十六 · 模 7 计数器', groups: counterCycleGroups('cnt-mod7') }
+    },
     26: {
       'comb-static': {
         reference: '实验二十六 · 两片 74LS20 表决电路（静态）',
@@ -204,9 +269,11 @@
     }
   };
 
-  function evaluate(layout, wiring) {
+  function evaluate(layout, wiring, { presetIndex } = {}) {
     const groups = Object.fromEntries(Object.entries(layout.groups).map(([key, spec]) => {
-      const result = checkConnections(wiring.leads[key], spec.variants);
+      const variants = presetIndex === undefined ? spec.variants : spec.variants.filter(variant =>
+        (variant.settings?.presetIndex ?? presetIndex) === presetIndex);
+      const result = checkConnections(wiring.leads[key], variants.length ? variants : spec.variants);
       return [key, { ...result, ready: result.valid }];
     }));
     return { groups, ready: Object.values(groups).every(item => item.ready) };

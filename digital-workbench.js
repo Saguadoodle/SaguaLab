@@ -15,7 +15,9 @@
     const groups = Object.keys(dwiring.layouts[labId][testKey].groups);
     return {
       powered: false,
-      state: { enBar: 0, a2: 0, a1: 0, a0: 0, a: 0, b: 0, c: 0, step: 0, seqIndex: 0 },
+      state: labId === 16
+        ? { ...logic.counterDefaults, step: 0, presetIndex: 0, prevQ: 0, edge: '无' }
+        : { enBar: 0, a2: 0, a1: 0, a0: 0, a: 0, b: 0, c: 0, step: 0, seqIndex: 0 },
       running: false,
       rows: [],
       wiring: { leads: Object.fromEntries(groups.map(k => [k, []])) },
@@ -24,7 +26,7 @@
     };
   }
 
-  const sessions = new Map([14, 26].map(labId => {
+  const sessions = new Map([14, 16, 26].map(labId => {
     const lab = logic.labs[labId];
     return [labId, {
       labId,
@@ -55,7 +57,7 @@
 
   function getConnection() {
     const st = currentStation();
-    return st.connection ??= dwiring.evaluate(currentLayout(), st.wiring);
+    return st.connection ??= dwiring.evaluate(currentLayout(), st.wiring, st.state);
   }
 
   function setWireNotice(msg = '', tone = '') {
@@ -222,13 +224,22 @@
   function drawScope() {
     const canvas = byId('dig-scope');
     const spec = currentSpec();
-    if (spec.mode !== 'dynamic') return;
+    const isCounter = spec.mode === 'counter-cycle';
+    if (!isCounter && spec.mode !== 'dynamic') return;
     const surface = wiring.canvasSurface(canvas);
     if (!surface) return;
     const { ctx, width, height } = surface;
     const st = currentStation();
-    const frames = logic.sequenceWaveform(currentSession().test, st.state.seqIndex);
-    const channels = [
+    const testKey = currentSession().test;
+    const frames = isCounter ? logic.counterWaveform(testKey, st.state.presetIndex)
+      : logic.sequenceWaveform(testKey, st.state.seqIndex);
+    const channels = isCounter ? [
+      { key: 'cp', label: 'CP', color: '#84dec8' },
+      { key: 'q0', label: 'Q0', color: '#5ba6ee', bit: 0 },
+      { key: 'q1', label: 'Q1', color: '#a596ec', bit: 1 },
+      { key: 'q2', label: 'Q2', color: '#f2cb61', bit: 2 },
+      { key: 'q3', label: 'Q3', color: '#f0646b', bit: 3 }
+    ] : [
       { key: 'q3', label: 'Q3', color: '#f0646b' },
       { key: 'q2', label: 'Q2', color: '#f2cb61' },
       { key: 'q1', label: 'Q1', color: '#5ba6ee' },
@@ -240,11 +251,11 @@
     const padBottom = 24;
     const plotW = width - padLeft - padRight;
     const plotH = height - padTop - padBottom;
-    const stepW = plotW / 8;
+    const stepW = plotW / frames.length;
     const laneH = plotH / channels.length;
 
     // Grid and active beat highlight
-    const activeBeat = st.state.step % 8;
+    const activeBeat = st.state.step % frames.length;
     if (st.powered) {
       ctx.fillStyle = 'rgba(132, 222, 200, 0.10)';
       ctx.fillRect(padLeft + activeBeat * stepW, padTop, stepW, plotH);
@@ -252,13 +263,13 @@
     ctx.strokeStyle = '#2c3d41';
     ctx.lineWidth = 1;
     ctx.font = '11px ui-monospace, monospace';
-    for (let i = 0; i <= 8; i++) {
+    for (let i = 0; i <= frames.length; i++) {
       const x = padLeft + i * stepW;
       ctx.beginPath();
       ctx.moveTo(x, padTop);
       ctx.lineTo(x, padTop + plotH);
       ctx.stroke();
-      if (i < 8) {
+      if (i < frames.length) {
         ctx.fillStyle = st.powered && i === activeBeat ? '#84dec8' : '#8ea0a3';
         ctx.textAlign = 'center';
         ctx.fillText('t' + i, x + stepW / 2, height - 6);
@@ -277,14 +288,30 @@
       ctx.strokeStyle = st.powered ? ch.color : '#526569';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const val = st.powered ? frames[i][ch.key] : 0;
-        const y = val ? highY : lowY;
+      for (const [i, frame] of frames.entries()) {
+        const y = st.powered && frame[ch.key] ? highY : lowY;
         const x0 = padLeft + i * stepW;
-        const x1 = x0 + stepW;
-        if (i === 0) ctx.moveTo(x0, y);
-        else ctx.lineTo(x0, y);
-        ctx.lineTo(x1, y);
+        if (i === 0) {
+          const previousHigh = st.powered && ch.key !== 'cp' && frames.at(-1)[ch.key];
+          ctx.moveTo(x0, isCounter ? (previousHigh ? highY : lowY) : y);
+        }
+        if (st.powered && ch.bit !== undefined && frame.transientQ !== null) {
+          const transientY = (frame.transientQ >> ch.bit) & 1 ? highY : lowY;
+          const settleX = x0 + stepW * 0.15;
+          ctx.lineTo(x0, transientY);
+          ctx.lineTo(settleX, transientY);
+          ctx.lineTo(settleX, y);
+        } else {
+          ctx.lineTo(x0, y);
+        }
+        if (st.powered && ch.key === 'cp') {
+          const fallX = x0 + stepW / 2;
+          ctx.lineTo(fallX, highY);
+          ctx.lineTo(fallX, lowY);
+          ctx.lineTo(x0 + stepW, lowY);
+        } else {
+          ctx.lineTo(x0 + stepW, y);
+        }
       }
       ctx.stroke();
     });
@@ -309,7 +336,20 @@
     const dynamicWrap = byId('dig-dynamic-bar');
     const scopeWrap = byId('dig-scope-wrap');
 
-    if (spec.mode === 'static') {
+    const counterFunc = spec.mode === 'counter-func';
+    const counterCycle = spec.mode === 'counter-cycle';
+    const hasScope = counterCycle || spec.mode === 'dynamic';
+    const counterPulse = byId('dig-counter-pulse');
+    byId('dig-counter-clock').hidden = !counterFunc;
+    counterPulse.disabled = !st.powered;
+    const hexReadout = byId('dig-hex-badge');
+    hexReadout.hidden = !counterFunc && !counterCycle;
+    if (counterFunc || counterCycle) {
+      text('dig-hex-value', out ? out.q.toString(16).toUpperCase() : '—');
+      text('dig-dec-value', out ? String(out.q) : '—');
+    }
+
+    if (!hasScope) {
       switchWrap.hidden = false;
       dynamicWrap.hidden = true;
       scopeWrap.hidden = true;
@@ -335,7 +375,24 @@
       text('dig-clock-toggle', st.running ? '暂停扫描' : '自动扫描');
       byId('dig-clock-toggle').disabled = !st.powered;
       byId('dig-clock-step').disabled = !st.powered;
-      text('dig-beat-readout', st.powered ? '当前节拍 t' + (st.state.step % 8) : '未上电');
+      const presets = logic.counterFeedback[s.test];
+      byId('dig-counter-select-wrap').hidden = !presets || presets.length < 2;
+      if (presets?.length > 1) {
+        const select = byId('dig-counter-select');
+        if (!select.options.length) {
+          select.replaceChildren(...presets.map((preset, i) => new Option(preset.name, String(i))));
+        }
+        select.value = String(st.state.presetIndex);
+        select.disabled = st.powered;
+      }
+      text('dig-clock-step', counterCycle ? 'CP ↑' : '单步推进');
+      text('dig-beat-readout', out ? '当前节拍 t' + out.step : '未上电');
+      byId('dig-scope').setAttribute('aria-label', counterCycle
+        ? '计数器时序波形，显示 CP、Q0、Q1、Q2、Q3'
+        : '多通道逻辑示波器波形，显示 Q3、Q2、Q1 与输出电平');
+      text('dig-scope-note', counterCycle
+        ? '完整周期按 CP 上升沿对齐。清零瞬态以加宽的短脉冲示意。'
+        : '两两分频序列波形（Q1 频率最高 · 8 拍完整周期 t0–t7）');
     }
 
     const leds = byId('dig-leds');
@@ -348,10 +405,10 @@
     }).join('');
 
     text('dig-ready', st.powered
-      ? (spec.mode === 'static' ? '拨动 0/1 开关后点击「记录当前状态」。' : '运行示波器观察波形，可记录当前节拍或一键记录全周期。')
+      ? (!hasScope ? '拨动 0/1 开关后点击「记录当前状态」。' : '运行示波器观察波形，可记录当前节拍或一键记录全周期。')
       : conn.ready ? '接线就绪，请先接通 +5 V 电源。' : '请先在接线台完成各组引脚连线。');
 
-    if (spec.mode === 'dynamic') requestAnimationFrame(drawScope);
+    if (hasScope) requestAnimationFrame(drawScope);
     renderTable();
   }
 
@@ -414,6 +471,7 @@
   }
 
   function show(labId) {
+    stopClock();
     visible = true;
     if (logic.labs[labId]) activeLab = labId;
     renderStation();
@@ -459,13 +517,30 @@
 
   function wireExampleAndSync() {
     const st = currentStation();
-    const ex = dwiring.example(currentLayout(), { seqIndex: st.state.seqIndex });
+    const ex = dwiring.example(currentLayout(), st.state);
     if (mutateWiring(ex.leads)) {
       checkedWiring = false;
       setWireNotice('示范线已按芯片引脚接通，可前往「操作与记录」。', 'ok');
       return true;
     }
     return false;
+  }
+
+  function powerOn(st) {
+    if (!st.powered && activeLab === 16) {
+      Object.assign(st.state, { q: 0, cp: 0, step: 0, prevQ: 0, edge: '无' });
+    }
+    st.powered = true;
+  }
+
+  function advanceClock() {
+    const st = currentStation();
+    if (currentSpec().mode === 'counter-cycle') {
+      const frames = logic.counterWaveform(currentSession().test, st.state.presetIndex);
+      st.state.step = (st.state.step + 1) % frames.length;
+    } else {
+      st.state.step = (st.state.step + 1) % 8;
+    }
   }
 
   function handleSkipStep(step) {
@@ -483,18 +558,18 @@
       wireExampleAndSync();
     }
     if (step === 'power') {
-      st.powered = true;
+      powerOn(st);
       setView('run');
       setRunMessage('已接通 +5 V 逻辑电源。', 'ok');
       renderRun();
       return;
     }
     if (step === 'record') {
-      st.powered = true;
+      powerOn(st);
       setView('run');
       const row = logic.evaluate(activeLab, currentSession().test, st.state);
       st.rows.push({ ...row, source: logic.assistedSource });
-      if (spec.mode === 'dynamic') st.state.step = (st.state.step + 1) % 8;
+      if (spec.mode === 'dynamic' || spec.mode === 'counter-cycle') advanceClock();
       setRunMessage('已通过步骤辅助记录第 ' + st.rows.length + ' 组。', 'ok');
       renderRun();
       return;
@@ -627,7 +702,7 @@
       setRunMessage('请先在接线台完成各组引脚连线并检查通过。', 'warn');
       return;
     }
-    st.powered = true;
+    powerOn(st);
     setRunMessage('已接通 +5 V 电源，可以拨动开关或运行示波器。', 'ok');
     refreshWiring();
     renderRun();
@@ -638,7 +713,13 @@
     if (!btn) return;
     const st = currentStation();
     const key = btn.dataset.digSw;
-    st.state[key] = st.state[key] ? 0 : 1;
+    const value = st.state[key] ? 0 : 1;
+    if (st.powered && currentSpec().mode === 'counter-func') {
+      const prevQ = st.state.q;
+      st.state = { ...logic.step74LS161(st.state, { [key]: value }), prevQ, edge: '无' };
+    } else {
+      st.state[key] = value;
+    }
     renderRun();
   });
 
@@ -655,10 +736,31 @@
     renderRun();
   });
 
-  byId('dig-clock-step').addEventListener('click', () => {
+  byId('dig-counter-select').addEventListener('change', event => {
     const st = currentStation();
-    if (!st.powered) return;
-    st.state.step = (st.state.step + 1) % 8;
+    const presets = logic.counterFeedback[currentSession().test];
+    const presetIndex = Number(event.target.value);
+    if (st.powered || !presets?.[presetIndex]) return;
+    st.state.presetIndex = presetIndex;
+    st.connection = null;
+    checkedWiring = false;
+    refreshWiring();
+    setRunMessage('已切换至' + presets[presetIndex].name + '。请核对反馈接线或重新接入示范线。', 'warn');
+    renderRun();
+  });
+
+  byId('dig-counter-pulse').addEventListener('click', () => {
+    const st = currentStation();
+    if (!st.powered || currentSpec().mode !== 'counter-func') return;
+    const prevQ = st.state.q;
+    const next = logic.step74LS161(st.state, { cp: 1 });
+    st.state = { ...logic.step74LS161(next, { cp: 0 }), prevQ, edge: '↑' };
+    renderRun();
+  });
+
+  byId('dig-clock-step').addEventListener('click', () => {
+    if (!currentStation().powered) return;
+    advanceClock();
     renderRun();
   });
 
@@ -672,7 +774,7 @@
     }
     st.running = true;
     timer = setInterval(() => {
-      st.state.step = (st.state.step + 1) % 8;
+      advanceClock();
       renderRun();
     }, 650);
     renderRun();
@@ -692,7 +794,7 @@
 
   byId('dig-generate').addEventListener('click', () => {
     const st = currentStation();
-    const generated = logic.generateTruthTable(activeLab, currentSession().test, st.state.seqIndex)
+    const generated = logic.generateTruthTable(activeLab, currentSession().test, (activeLab === 16 ? st.state.presetIndex : st.state.seqIndex))
       .map(r => ({ ...r, source: logic.generatedSource }));
     st.rows = st.rows.filter(r => r.source !== logic.generatedSource);
     st.rows.push(...generated);
@@ -733,7 +835,7 @@
   window.addEventListener('resize', () => {
     if (!visible) return;
     if (!byId('dig-view-wire').hidden) redrawWires();
-    if (!byId('dig-view-run').hidden && currentSpec().mode === 'dynamic') drawScope();
+    if (!byId('dig-view-run').hidden) drawScope();
   });
 
   globalThis.DigitalWorkbench = Object.freeze({ show, hide, currentLabId: () => activeLab });
