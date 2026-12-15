@@ -20,7 +20,7 @@
       id: 'power-electronics',
       name: '电力电子技术实验',
       status: 'active',
-      labs: [1, 3, 10],
+      labs: [1, 3, 9, 10],
       defaultLab: 1
     }
   ];

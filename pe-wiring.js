@@ -52,6 +52,24 @@
   const resistor = device('r', 'D42', '负载电阻', [[['in', 'R1', 'a'], ['out', 'R2', 'neutral']]]);
   const lamp = device('lamp', 'DJK14', '灯泡负载', [[['in', '灯泡 1', 'a'], ['out', '灯泡 2', 'neutral']]]);
   const lampReactor = device('lamp-l', 'DJK14', '负载电感', [[['in', 'L1', 'a'], ['out', 'L2', 'neutral']]]);
+  const chopperControl = device('ch', 'DJK20', 'SG3525 控制与驱动', [
+    [['ac', '控制 ~', 'a'], ['n', '控制回路', 'neutral']],
+    [['a', '11 脚 (A)', 'field'], ['b', '14 脚 (B)', 'field']],
+    [['vg', 'V-G', 'field'], ['ve', 'V-E', 'return']]
+  ]);
+  const chopperSwitch = device('ch', 'DJK20', 'IGBT 与续流二极管', [
+    [['c', 'V (C)', 'dc'], ['e', 'V (E)', 'return']], [['g', 'V (G)', 'field']],
+    [['da', 'VD (A)', 'a'], ['dk', 'VD (K)', 'return']]
+  ]);
+  const chopperStorage = device('ch', 'DJK20', '电抗器与电解电容', [
+    [['l1a', 'L1 ①', 'blue'], ['l1b', 'L1 ②', 'blue']],
+    [['l2a', 'L2 ①', 'blue'], ['l2b', 'L2 ②', 'blue']],
+    [['c1p', 'C1 +', 'dc'], ['c1n', 'C1 −', 'return']],
+    [['c2p', 'C2 +', 'dc'], ['c2n', 'C2 −', 'return']]
+  ]);
+  const loadMeter = device('ch-ammeter', 'DJK02', '直流电流表', [
+    [['p', 'A +', 'dc'], ['n', 'A −', 'return']]
+  ]);
 
   function group(label, pairs) {
     return { label, pairs };
@@ -121,12 +139,67 @@
       [spwmControl, spwmDC, group('滤波输出与负载', load)], '运行档先接通控制电源，再合上主电路直流电源。');
   }
 
+  const chopperSupply = group('SG3525 控制电源', [['src-a', 'ch-ac', 'red'], ['src-n', 'ch-n', 'black']]);
+  const chopperFeed = group('单相调压与整流', [['src-a', 'dc-ac', 'red'], ['src-n', 'dc-n', 'black']]);
+  const chopperDrive = group('IGBT 驱动', [['ch-vg', 'ch-g', 'green'], ['ch-ve', 'ch-e', 'black']]);
+
+  function chopper(mainNodes, inverted = false) {
+    const polarity = inverted ? '反极性：C1 + 接母线 E−，C1 − 接输出。' : 'C1 + 接输出，C1 − 接母线 E−。';
+    const load = inverted ? [['r-out', 'ch-ammeter-p', 'red'], ['ch-ammeter-n', 'ch-c1n', 'black']] :
+      [['ch-c1p', 'ch-ammeter-p', 'red'], ['ch-ammeter-n', 'r-out', 'black']];
+    const main = mainNodes.flatMap(([color, terminal, ...others]) => others.map(other => [terminal, other, color]));
+    return layout([[source, rectifier], [chopperControl, chopperSwitch, chopperStorage], [loadMeter, resistor]],
+      [chopperSupply, chopperFeed, chopperDrive, group('主电路节点', main), group('负载电流表', load)],
+      polarity + ' 按端子标记核对 C1/C2 极性，断电后再改线。');
+  }
+
   const layouts = {
     trigger: layout([[source], [trigger]], [singleSync], '仅接同步电源，在示波器中观测触发波形。'),
     'single-r': single(false, false), 'single-rl': single(true, false), freewheel: single(true, true),
     'three-r': three(false, false), 'three-rl': three(true, false), active: three(true, true),
     control: layout([[source], [bridge]], [spwmControl], '测试档仅接控制电源。E+、E− 保持空置，主电路断电。'),
-    'lamp-r': spwm(false), 'lamp-rl': spwm(true)
+    'lamp-r': spwm(false), 'lamp-rl': spwm(true),
+    'chopper-pwm': layout([[source], [chopperControl, chopperSwitch]], [chopperSupply],
+      '图 3-19 · 仅给 SG3525 控制电路供电。V-G/V-E 保持空置，主电路断开。'),
+    buck: chopper([
+      ['red', 'dc-plus', 'ch-c'],
+      ['blue', 'ch-e', 'ch-l1a', 'ch-dk'],
+      ['red', 'ch-l1b', 'ch-c1p'],
+      ['black', 'dc-minus', 'ch-da', 'ch-c1n', 'r-in']
+    ]),
+    boost: chopper([
+      ['red', 'dc-plus', 'ch-l1a'],
+      ['blue', 'ch-l1b', 'ch-c', 'ch-da'],
+      ['red', 'ch-dk', 'ch-c1p'],
+      ['black', 'dc-minus', 'ch-e', 'ch-c1n', 'r-in']
+    ]),
+    'buck-boost': chopper([
+      ['red', 'dc-plus', 'ch-c'],
+      ['blue', 'ch-e', 'ch-l1a', 'ch-dk'],
+      ['black', 'ch-da', 'ch-c1n'],
+      ['black', 'dc-minus', 'ch-l1b', 'ch-c1p', 'r-in']
+    ], true),
+    cuk: chopper([
+      ['red', 'dc-plus', 'ch-l1a'],
+      ['blue', 'ch-l1b', 'ch-c', 'ch-c2p'],
+      ['yellow', 'ch-c2n', 'ch-da', 'ch-l2a'],
+      ['black', 'ch-l2b', 'ch-c1n'],
+      ['black', 'dc-minus', 'ch-e', 'ch-dk', 'ch-c1p', 'r-in']
+    ], true),
+    sepic: chopper([
+      ['red', 'dc-plus', 'ch-l1a'],
+      ['blue', 'ch-l1b', 'ch-c', 'ch-c2p'],
+      ['yellow', 'ch-c2n', 'ch-da', 'ch-l2a'],
+      ['red', 'ch-dk', 'ch-c1p'],
+      ['black', 'dc-minus', 'ch-e', 'ch-l2b', 'ch-c1n', 'r-in']
+    ]),
+    zeta: chopper([
+      ['red', 'dc-plus', 'ch-c'],
+      ['blue', 'ch-e', 'ch-l1a', 'ch-c2n'],
+      ['yellow', 'ch-c2p', 'ch-dk', 'ch-l2a'],
+      ['red', 'ch-l2b', 'ch-c1p'],
+      ['black', 'dc-minus', 'ch-l1b', 'ch-da', 'ch-c1n', 'r-in']
+    ])
   };
 
   function example(layout) {

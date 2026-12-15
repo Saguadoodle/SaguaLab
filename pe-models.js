@@ -26,7 +26,9 @@
     ua: ['u_a', 'V'], ur: ['u_r', 'V'], uc: ['u_c', 'V'],
     pwmPlus: ['PWM+', 'V'], pwmMinus: ['PWM−', 'V'],
     gate1: ['SPWM1', 'V'], gate2: ['SPWM2', 'V'],
-    bridge: ['桥输出', 'V'], uo: ['滤波后 u_o', 'V'], io: ['i_o', 'A']
+    bridge: ['桥输出', 'V'], uo: ['滤波后 u_o', 'V'], io: ['i_o', 'A'],
+    pwmA: ['11 脚 (A)', 'V'], pwmB: ['14 脚 (B)', 'V'], pwm: ['PWM', 'V'],
+    uge: ['u_GE', 'V'], uce: ['u_CE', 'V'], chopperUo: ['u_o', 'V'], diode: ['u_D (A−K)', 'V']
   };
 
   const dcFields = [
@@ -62,6 +64,35 @@
     ['rms', 'Uₒ 有效值 (V)'], ['theoryRms', 'Uₒ 理论值 (V RMS)'], ['current', 'Iₒ 有效值 (A)'],
     ['lag', '电流滞后角 (°)']
   ];
+
+  const chopperVoltage = control('ur', '给定 Uᵣ', 'V', 1.4, 2.5, 2, .01);
+  const chopperSamples = [1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.5].map(ur => ({ ur }));
+  const dutyField = ['pwmDuty', 'PWM 占空比 α (%)'];
+  const pwmFields = [
+    ['dutyA', '11 脚 A 占空比 (%)'], ['dutyB', '14 脚 B 占空比 (%)'], dutyField,
+    ['phase', 'A/B 相位差 (°)'], ['deadTime', '当前死区 (µs)'], ['minDeadTime', '最小死区 (µs)'],
+    ['waveform', 'A/B/PWM 波形'], ['pinAmplitude', 'A/B 幅值 (V)'], ['pwmAmplitude', 'PWM 幅值 (V)'],
+    ['pinFrequency', 'A/B 频率 (Hz)'], ['pwmFrequency', 'PWM 频率 (Hz)']
+  ];
+  const polarityLabel = inverted => inverted ? '反极性' : '同极性';
+
+  function chopperSpec(key, title, figure, formula, inverted = false) {
+    const columns = [
+      dutyField, ['output', '|Uₒ| 读数 (V)'], ['idealOutput', '|Uₒ| 理论值 (V)'],
+      ['outputCurrent', 'Iₒ (mA)'], ['inputCurrent', 'Iᵢ (mA)'],
+      ['polarity', '输出极性'], ['conversion', '变换状态'], ['protection', '负载电流状态']
+    ];
+    return {
+      key, title, inverted, table: '表 3-44 · ' + title,
+      note: '图 3-' + figure + ' · |Uₒ| = ' + formula + '，' + polarityLabel(inverted) +
+        '。表 3-43 的各波形共用虚拟时间轴。PWM 与 u_GE 同相，IGBT 导通时 u_CE 降为零，VD 反偏。',
+      controls: [chopperVoltage, control('e', '直流母线 E', 'V', 10, 50, 30),
+        control('r', '负载电阻 R', 'Ω', 100, 900, 900, 10)],
+      channels: [['pwm', 'uge'], ['pwm', 'uce'], ['pwm', 'chopperUo'], ['pwm', 'diode']],
+      columns, meters: columns.slice(0, -1), samples: chopperSamples,
+      curve: { input: 'ur', key: 'pwmDuty', x: '占空比 α (%)', y: '|Uₒ| (V)', measured: 'output', theory: 'idealOutput' }
+    };
+  }
 
   const labs = {
     1: {
@@ -104,6 +135,23 @@
             control('emf', '直流反电动势 Eᵈ', 'V', 150, 220, 180)],
           [['ua', 'ud'], ['ud', 'id']], [60, 75, 90, 105, 120, 135, 150],
           [['beta', '逆变角 β (°)'], ['mode', '运行状态']])
+      ]
+    },
+    9: {
+      title: '直流斩波电路的性能研究',
+      tests: [
+        {
+          key: 'chopper-pwm', title: 'SG3525 控制与驱动电路测试', table: '表 3-41 / 3-42 · SG3525 与 PWM',
+          note: '比较 A/B 两路的半周期偏移及交替脉冲间的死区。升高 Uᵣ 至 2.5 V 可观测本实验调节范围内的最小死区。',
+          controls: [chopperVoltage], channels: [['pwmA', 'pwmB'], ['pwmA', 'pwm'], ['pwmB', 'pwm']],
+          columns: pwmFields, meters: pwmFields, samples: chopperSamples
+        },
+        chopperSpec('buck', 'Buck 降压', 20, 'αE'),
+        chopperSpec('boost', 'Boost 升压', 21, 'E/(1−α)'),
+        chopperSpec('buck-boost', 'Boost-Buck 升降压', 22, 'αE/(1−α)', true),
+        chopperSpec('cuk', 'Cuk 斩波', 23, 'αE/(1−α)', true),
+        chopperSpec('sepic', 'Sepic 斩波', 24, 'αE/(1−α)'),
+        chopperSpec('zeta', 'Zeta 斩波', 25, 'αE/(1−α)')
       ]
     },
     10: {
@@ -275,13 +323,74 @@
     };
   }
 
+  function chopperDuty(ur) {
+    return .5 * (clamp(ur, chopperVoltage.min, chopperVoltage.max) - 1);
+  }
+
+  function chopper(spec, values, voltageScale) {
+    const { ur = chopperVoltage.value, e = 30, r = 900 } = values;
+    const duty = chopperDuty(ur);
+    // A and B alternate at half the merged PWM frequency.
+    const pwmFrequency = 10000;
+    const pinFrequency = pwmFrequency / 2;
+    const pinAmplitude = 12;
+    const pwmAmplitude = 5;
+    const pwmDuty = duty * 100;
+    const controlOnly = spec.key === 'chopper-pwm';
+    const buck = spec.key === 'buck';
+    const boost = spec.key === 'boost';
+    const bus = clamp(e, 10, 50);
+    const gain = buck ? duty : (boost ? 1 : duty) / (1 - duty);
+    const idealOutput = bus * gain;
+    const output = idealOutput * voltageScale;
+    const load = clamp(r, 100, 900);
+    const outputCurrent = 1000 * output / load;
+    // Ideal input power with a simple output-voltage loss model at nonzero realism.
+    const inputCurrent = gain * outputCurrent;
+    const overcurrent = !controlOnly && outputCurrent > 200;
+    const polarity = spec.inverted ? -1 : 1;
+    const blocking = buck ? bus : boost ? idealOutput : bus + idealOutput;
+    const capacitor = 470e-6;
+    const ripple = buck || spec.key === 'cuk' || spec.key === 'zeta'
+      ? output * (1 - duty) / (8 * .007 * capacitor * pwmFrequency ** 2)
+      : output / load * duty / (capacitor * pwmFrequency);
+    const metrics = controlOnly ? {
+      dutyA: pwmDuty / 2, dutyB: pwmDuty / 2, pwmDuty, phase: 180,
+      deadTime: (1 - duty) / pwmFrequency * 1e6,
+      minDeadTime: (1 - chopperDuty(chopperVoltage.max)) / pwmFrequency * 1e6,
+      waveform: '矩形脉冲', pinAmplitude, pwmAmplitude, pinFrequency, pwmFrequency
+    } : {
+      pwmDuty, idealOutput, output, outputCurrent, inputCurrent,
+      polarity: polarityLabel(spec.inverted),
+      conversion: gain < 1 ? '降压' : gain > 1 ? '升压' : '等幅',
+      protection: overcurrent ? '超过 200 mA' : '正常'
+    };
+    return {
+      metrics, overcurrent, duration: 4 / pwmFrequency,
+      sample(time) {
+        const phase = wrap(time * pinFrequency, 1);
+        const tick = phase * 2;
+        const cycle = tick % 1;
+        const on = cycle < duty;
+        const pwm = on ? pwmAmplitude : 0;
+        if (controlOnly) return { pwmA: on && tick < 1 ? pinAmplitude : 0, pwmB: on && tick >= 1 ? pinAmplitude : 0, pwm };
+        const ripplePosition = on ? .5 - cycle / duty : (cycle - duty) / (1 - duty) - .5;
+        return {
+          pwm, uge: on ? 15 : 0, uce: on ? 0 : blocking,
+          chopperUo: polarity * (output + ripple * ripplePosition), diode: on ? -blocking : 0
+        };
+      }
+    };
+  }
+
   function simulate(spec, values, realism = 0) {
     const key = spec.key;
-    const model = key === 'trigger' ? trigger(values) : labs[1].tests.includes(spec) ? singlePhase(key, values) :
-      labs[3].tests.includes(spec) ? threePhase(key, values) : spwm(key, values);
     const level = clamp(realism, 0, 100) / 50;
     const strength = level <= 1 ? level : 1 + (level - 1) * .6;
     const voltageScale = 1 - strength * .014;
+    if (labs[9].tests.includes(spec)) return chopper(spec, values, voltageScale);
+    const model = key === 'trigger' ? trigger(values) : labs[1].tests.includes(spec) ? singlePhase(key, values) :
+      labs[3].tests.includes(spec) ? threePhase(key, values) : spwm(key, values);
     const currentScale = 1 - strength * .021;
     const metrics = { ...model.metrics };
     if ('theory' in metrics) {

@@ -72,6 +72,7 @@
             <button class="btn" id="pe-main" type="button" hidden></button>
           </div>
           <p class="notice" id="pe-run-status" role="status"></p>
+          <p class="notice pe-overcurrent" id="pe-overcurrent" role="status" hidden>Iₒ 超过 200 mA。请提高负载电阻或降低母线电压。</p>
           <label class="pe-realism" for="pe-realism">拟真程度 <output id="pe-realism-value"></output>
             <input type="range" id="pe-realism" min="0" max="100" step="1" value="0">
           </label>
@@ -119,7 +120,10 @@
   const create = (tag, value) => Object.assign(document.createElement(tag), { textContent: value });
   const text = (id, value) => { get(id).textContent = value; };
   const fmt = value => typeof value === 'number' ? String(Number(value.toFixed(4))) : value ?? '—';
-  const mainReady = () => state.power && (activeLab !== 10 || spec.key === 'control' || state.main);
+  const splitPower = () => activeLab === 9 || activeLab === 10;
+  const controlOnly = () => spec.key === 'control' || spec.key === 'chopper-pwm';
+  const needsMain = () => splitPower() && !controlOnly();
+  const mainReady = () => state.power && (!needsMain() || state.main);
 
   function createState(test) {
     return {
@@ -217,27 +221,32 @@
   function checkWiring() {
     const { valid, bad } = topology.check(layout, state.leads);
     state.checked = true;
-    text('wire-status', valid ? '接线通过，可以上电。' : bad.length ? '发现异常导线，请核对接线参考表。' : '回路尚未接通，请补齐导线。');
+    text('wire-status', valid ? '接线通过，可以上电。' : bad.length
+      ? needsMain() && activeLab === 9 ? '发现异常导线，请核对接线参考表及 C1/C2 电解电容极性。' : '发现异常导线，请核对接线参考表。'
+      : '回路尚未接通，请补齐导线。');
     refreshWiring();
     return valid;
   }
 
   function refreshRun() {
     const spwm = activeLab === 10;
-    const testMode = spec.key === 'control';
+    const testMode = controlOnly();
     const signalOnly = testMode || spec.key === 'trigger';
-    text('power-note', spwm ? (testMode ? '测试档 · 180 Hz · 主电路断开' : '运行档 · 10 kHz · 控制电源与主电路分开合闸') :
+    text('power-note', activeLab === 9 ? (testMode ? '测试档 · 仅接通 DJK20 控制电源，主电路断开' :
+      '先接通控制电源，再合上主电路。母线限值 50 V，负载电流限值 200 mA。') :
+      spwm ? (testMode ? '测试档 · 180 Hz · 主电路断开' : '运行档 · 10 kHz · 控制电源与主电路分开合闸') :
       signalOnly ? '仅合上触发控制电源' : '合上电源前，请完成接线检查。');
-    get('main').hidden = !spwm;
+    get('main').hidden = !splitPower();
     get('main').disabled = testMode || !state.power;
     text('main', state.main ? '断开主电路直流电源' : '合上主电路直流电源');
-    const powerName = spwm || signalOnly ? '控制电源' : '实验电源';
+    const powerName = splitPower() || signalOnly ? '控制电源' : '实验电源';
     text('power', (state.power ? '断开' : '接通') + powerName);
     get('power').setAttribute('aria-pressed', String(state.power));
     get('main').setAttribute('aria-pressed', String(state.main));
     text('realism-value', state.realism + '%');
     get('capture').disabled = !mainReady();
     const model = simulate(spec, state.values, state.realism);
+    get('overcurrent').hidden = !(mainReady() && model.overcurrent);
     get('meters').replaceChildren(...spec.meters.map(([key, label]) => {
       const readout = document.createElement('div');
       readout.className = 'readout';
@@ -351,12 +360,15 @@
     const surface = wiring.canvasSurface(get('curve'));
     if (!surface) return;
     const { ctx, width, height } = surface;
-    const axis = spec.controls.find(control => control.key === curve.key);
+    const input = curve.input || curve.key;
+    const axis = spec.controls.find(control => control.key === input);
     const reference = Array.from({ length: 101 }, (_, i) => {
       const x = axis.min + (axis.max - axis.min) * i / 100;
-      const theory = simulate(spec, { ...state.values, [curve.key]: x }).metrics[curve.theory];
-      return [x, theory];
+      const metrics = simulate(spec, { ...state.values, [input]: x }).metrics;
+      return [curve.input ? metrics[curve.key] : x, metrics[curve.theory]];
     });
+    const xMin = reference[0][0];
+    const xMax = reference.at(-1)[0];
     const observed = state.rows.map(row => [row[curve.key], row[curve.measured]]);
     const ys = [...reference, ...observed].map(point => point[1]);
     const min = Math.min(0, ...ys);
@@ -366,7 +378,7 @@
     const top = 17;
     const bottom = height - 38;
     const domain = max - min;
-    const scaleX = x => left + (x - axis.min) / (axis.max - axis.min) * (right - left);
+    const scaleX = x => left + (x - xMin) / (xMax - xMin) * (right - left);
     const scaleY = y => bottom - (y - min) / domain * (bottom - top - 10);
     ctx.font = '11px system-ui';
     ctx.lineWidth = 1;
@@ -381,7 +393,7 @@
     polyline(ctx, [[left, top], [left, bottom], [right, bottom]], '#719197');
     ctx.textAlign = 'center';
     for (let tick = 0; tick <= 4; tick++) {
-      const value = axis.min + (axis.max - axis.min) * tick / 4;
+      const value = xMin + (xMax - xMin) * tick / 4;
       ctx.fillText(fmt(value), scaleX(value), bottom + 15);
     }
     ctx.fillText(curve.x, (left + right) / 2, height - 5);
@@ -452,7 +464,7 @@
       text('run-status', '已断开电源。');
     } else if (state.checked && topology.check(layout, state.leads).valid) {
       state.power = true;
-      text('run-status', activeLab === 10 && spec.key !== 'control' ? '控制电源已接通，可以合上主电路。' : '电源已接通。');
+      text('run-status', needsMain() ? '控制电源已接通，可以合上主电路。' : '电源已接通。');
     } else {
       text('run-status', '请先返回挂件接线台并检查接线。');
     }
@@ -511,7 +523,7 @@
   });
   bind('power', switchPower);
   bind('main', () => {
-    if (activeLab !== 10 || spec.key === 'control' || !state.power || !state.checked) return;
+    if (!needsMain() || !state.power || !state.checked) return;
     state.main = !state.main;
     text('run-status', state.main ? '主电路直流电源已接通。' : '主电路直流电源已断开。');
     refreshRun();
@@ -568,7 +580,7 @@
       return;
     }
     state.power = true;
-    state.main = activeLab === 10 && spec.key !== 'control';
+    state.main = needsMain();
     text('run-status', '步骤辅助已接通本分项所需电源。');
     setView('run');
     if (button.dataset.peSkip === 'record') addRecord('步骤辅助');
